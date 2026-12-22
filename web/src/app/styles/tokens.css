@@ -1,0 +1,61 @@
+:root {
+  /* Фоны и поверхности */
+  --bg-canvas: #F8F9FA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F3F5;
+
+  /* Границы */
+  --border-default: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Текст */
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #94A3B8;
+
+  /* Семантика таймлайна и статусов */
+  --color-network: #3B82F6;
+  --color-network-bg: rgba(59, 130, 246, 0.12);
+  --color-fresh: #10B981;
+  --color-fresh-bg: rgba(16, 185, 129, 0.12);
+  --color-stale: #F59E0B;
+  --color-stale-bg: rgba(245, 158, 11, 0.14);
+  --color-error: #EF4444;
+  --color-error-bg: rgba(239, 68, 68, 0.12);
+  --color-gc: #8B5CF6;
+  --color-gc-bg: rgba(139, 92, 246, 0.12);
+
+  /* Тени и скругления */
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --radius-card: 10px;
+  --radius-control: 6px;
+
+  --sans: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #0F1115;
+  --bg-surface: #161A22;
+  --bg-subtle: #1F2430;
+
+  --border-default: #293040;
+  --border-strong: #3B4559;
+
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+
+  --color-network: #60A5FA;
+  --color-network-bg: rgba(96, 165, 250, 0.16);
+  --color-fresh: #34D399;
+  --color-fresh-bg: rgba(52, 211, 153, 0.16);
+  --color-stale: #FBBF24;
+  --color-stale-bg: rgba(251, 191, 36, 0.16);
+  --color-error: #F87171;
+  --color-error-bg: rgba(248, 113, 113, 0.16);
+  --color-gc: #A78BFA;
+  --color-gc-bg: rgba(167, 139, 250, 0.16);
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.18);
+}

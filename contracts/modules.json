@@ -1,0 +1,69 @@
+{
+  "defaultModuleId": "query-cache",
+  "modules": [
+    {
+      "id": "query-cache",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "status": "ready",
+      "title": {
+        "ru": "Жизненный цикл кэша запросов",
+        "en": "Query Cache Lifecycle"
+      },
+      "description": {
+        "ru": "Трассировка staleTime, gcTime, дедупликации, фонового рефетча и повторов.",
+        "en": "Trace of staleTime, gcTime, deduplication, background refetch, and retries."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 600000,
+        "maxLatencyMs": 30000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 24,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 500
+      },
+      "presetTitles": {
+        "fresh-cache-hit": {
+          "ru": "Попадание в свежий кэш",
+          "en": "Fresh cache hit"
+        },
+        "stale-bg-refetch": {
+          "ru": "Фоновый рефетч устаревших данных",
+          "en": "Stale background refetch"
+        },
+        "dedup-parallel": {
+          "ru": "Дедупликация параллельных запросов",
+          "en": "Parallel deduplication"
+        },
+        "double-fetch-bug": {
+          "ru": "Баг: повторные запросы при staleTime = 0",
+          "en": "Bug: refetch storm at staleTime = 0"
+        },
+        "gc-eviction-bug": {
+          "ru": "Баг: удаление кэша при малом gcTime",
+          "en": "Bug: early GC eviction"
+        },
+        "invalidate-active": {
+          "ru": "Инвалидация активного запроса",
+          "en": "Active query invalidation"
+        },
+        "retry-backoff": {
+          "ru": "Ошибка сети и backoff-повторы",
+          "en": "Network error and retry backoff"
+        },
+        "window-focus-refetch": {
+          "ru": "Рефетч по фокусу окна",
+          "en": "Window focus refetch"
+        },
+        "remount-cancels-gc": {
+          "ru": "Remount отменяет таймер GC",
+          "en": "Remount cancels GC timer"
+        }
+      }
+    }
+  ]
+}

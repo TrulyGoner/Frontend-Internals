@@ -4,7 +4,7 @@ COPY contracts ./contracts
 COPY web/package.json web/package-lock.json ./web/
 RUN cd web && npm ci
 COPY web ./web
-RUN cd web && npm run build
+RUN cd web && NODE_ENV=production npm run build
 
 FROM golang:1.26-alpine AS go-builder
 WORKDIR /app

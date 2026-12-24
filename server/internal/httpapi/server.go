@@ -24,7 +24,7 @@ import (
 	"frontend-internals-sandbox/server/internal/validate"
 )
 
-const maxSnapshotBodyBytes = 16 << 10 // 16 KB
+const maxSnapshotBodyBytes = 64 << 10 // 64 KB (fits worst-case JSON escaping for 8 KB code)
 
 var ogMetaTmpl = template.Must(template.New("og").Parse(`
     <meta property="og:type" content="website" />
@@ -325,16 +325,8 @@ func (s *Server) resolveBaseURL(r *http.Request) string {
 }
 
 func (s *Server) handleSandboxHTML(w http.ResponseWriter, r *http.Request) {
-	target := filepath.Join(s.cfg.StaticDir, "sandbox.html")
-	data, err := os.ReadFile(target)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	s.fileSrv.ServeHTTP(w, r)
 }
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
@@ -343,7 +335,7 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		if r.URL.Path == "/sandbox.html" {
 			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; img-src 'none'; style-src 'none'; frame-ancestors 'self'")
+			w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; img-src 'none'; style-src 'none'; frame-ancestors 'self'")
 		} else {
 			w.Header().Set("X-Frame-Options", "DENY")
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")

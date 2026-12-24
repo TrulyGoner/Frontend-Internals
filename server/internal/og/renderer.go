@@ -93,6 +93,22 @@ func (r *Renderer) RenderSnapshotPNG(snap store.Snapshot, lang string) ([]byte, 
 	return val.([]byte), nil
 }
 
+func presetSubtitle(spec contracts.ModuleSpec, presetID, lang string) string {
+	if presetID != "" {
+		if pt, exists := spec.PresetTitles[presetID]; exists {
+			return pt.For(lang)
+		}
+	}
+	return spec.Description.For(lang)
+}
+
+func stepLabel(lang string) string {
+	if lang == "en" {
+		return "step"
+	}
+	return "шаг"
+}
+
 func (r *Renderer) BuildCardText(snap store.Snapshot, lang string) (title, subtitle, badges string) {
 	lang = validate.NormalizeLang(lang, snap.Lang)
 	spec, ok := r.reg.Get(snap.ModuleID)
@@ -100,17 +116,20 @@ func (r *Renderer) BuildCardText(snap store.Snapshot, lang string) (title, subti
 		return "Frontend Internals Sandbox", "", ""
 	}
 	title = spec.Title.For(lang)
+	stepLbl := stepLabel(lang)
 
 	if snap.Mode == "code" {
 		var ci validate.CodeInput
 		if json.Unmarshal([]byte(snap.PayloadJSON), &ci) == nil {
-			lineCount := strings.Count(ci.Code, "\n") + 1
+			trimmed := strings.TrimRight(ci.Code, "\r\n")
+			lineCount := strings.Count(trimmed, "\n") + 1
 			subtitle = "Code snippet"
-			stepLbl := "step"
 			linesLbl := "lines"
+			if lineCount == 1 {
+				linesLbl = "line"
+			}
 			if lang != "en" {
 				subtitle = "Фрагмент кода"
-				stepLbl = "шаг"
 				linesLbl = pluralRU(lineCount, "строка", "строки", "строк")
 			}
 			if ci.FrameBudgetMs > 0 {
@@ -132,18 +151,9 @@ func (r *Renderer) BuildCardText(snap store.Snapshot, lang string) (title, subti
 
 	var in validate.QueryCacheInput
 	if snap.ModuleID == "query-cache" && json.Unmarshal([]byte(snap.PayloadJSON), &in) == nil {
-		if in.PresetID != "" {
-			if pt, exists := spec.PresetTitles[in.PresetID]; exists {
-				subtitle = pt.For(lang)
-			}
-		}
-		if subtitle == "" {
-			subtitle = spec.Description.For(lang)
-		}
-		stepLbl := "шаг"
+		subtitle = presetSubtitle(spec, in.PresetID, lang)
 		eventsLbl := pluralRU(len(in.Events), "событие", "события", "событий")
 		if lang == "en" {
-			stepLbl = "step"
 			eventsLbl = "events"
 			if len(in.Events) == 1 {
 				eventsLbl = "event"
@@ -160,18 +170,9 @@ func (r *Renderer) BuildCardText(snap store.Snapshot, lang string) (title, subti
 	} else if snap.ModuleID == "event-loop" {
 		var el validate.EventLoopInput
 		if json.Unmarshal([]byte(snap.PayloadJSON), &el) == nil {
-			if el.PresetID != "" {
-				if pt, exists := spec.PresetTitles[el.PresetID]; exists {
-					subtitle = pt.For(lang)
-				}
-			}
-			if subtitle == "" {
-				subtitle = spec.Description.For(lang)
-			}
-			stepLbl := "шаг"
+			subtitle = presetSubtitle(spec, el.PresetID, lang)
 			tasksLbl := pluralRU(len(el.Tasks), "задача", "задачи", "задач")
 			if lang == "en" {
-				stepLbl = "step"
 				tasksLbl = "tasks"
 				if len(el.Tasks) == 1 {
 					tasksLbl = "task"
@@ -187,18 +188,7 @@ func (r *Renderer) BuildCardText(snap store.Snapshot, lang string) (title, subti
 	} else if snap.ModuleID == "react-rendering" {
 		var rr validate.ReactRenderingInput
 		if json.Unmarshal([]byte(snap.PayloadJSON), &rr) == nil {
-			if rr.PresetID != "" {
-				if pt, exists := spec.PresetTitles[rr.PresetID]; exists {
-					subtitle = pt.For(lang)
-				}
-			}
-			if subtitle == "" {
-				subtitle = spec.Description.For(lang)
-			}
-			stepLbl := "шаг"
-			if lang == "en" {
-				stepLbl = "step"
-			}
+			subtitle = presetSubtitle(spec, rr.PresetID, lang)
 			badges = fmt.Sprintf(
 				"scenario: %s  |  memo: %v  |  %s #%d",
 				rr.Scenario, rr.UseMemo, stepLbl, snap.StepIndex+1,
@@ -209,18 +199,7 @@ func (r *Renderer) BuildCardText(snap store.Snapshot, lang string) (title, subti
 	} else {
 		var ss validate.SimpleScenarioInput
 		if json.Unmarshal([]byte(snap.PayloadJSON), &ss) == nil {
-			if ss.PresetID != "" {
-				if pt, exists := spec.PresetTitles[ss.PresetID]; exists {
-					subtitle = pt.For(lang)
-				}
-			}
-			if subtitle == "" {
-				subtitle = spec.Description.For(lang)
-			}
-			stepLbl := "шаг"
-			if lang == "en" {
-				stepLbl = "step"
-			}
+			subtitle = presetSubtitle(spec, ss.PresetID, lang)
 			badges = fmt.Sprintf("scenario: %s  |  %s #%d", ss.Scenario, stepLbl, snap.StepIndex+1)
 		} else {
 			subtitle = spec.Description.For(lang)
@@ -288,7 +267,7 @@ func (r *Renderer) drawCard(snap store.Snapshot, lang string) ([]byte, error) {
 	draw.Draw(img, image.Rect(98, cardH-152, cardW-98, cardH-96), &image.Uniform{colBG}, image.Point{}, draw.Src)
 	drawRectBorder(img, image.Rect(98, cardH-152, cardW-98, cardH-96), colBorder, 1)
 	if metaLine != "" {
-		drawText(img, metaFace, colTeal, 120, cardH-117, metaLine)
+		drawText(img, metaFace, colTeal, 120, cardH-117, truncateLine(metaFace, metaLine, cardW-240))
 	}
 
 	var buf bytes.Buffer

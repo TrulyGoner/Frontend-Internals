@@ -192,7 +192,7 @@ func TestValidationRejectsInvalidPayloads(t *testing.T) {
 	}{
 		{"unknown module", `{"moduleId":"nope","schemaVersion":1,"mode":"declarative","lang":"ru","stepIndex":0,"input":{}}`, http.StatusBadRequest},
 		{"unknown field", `{"moduleId":"query-cache","extra":1,"schemaVersion":1,"mode":"declarative","lang":"ru","stepIndex":0,"input":{}}`, http.StatusBadRequest},
-		{"too large body", strings.Repeat("a", 17000), http.StatusRequestEntityTooLarge},
+		{"too large body", strings.Repeat("a", 66000), http.StatusRequestEntityTooLarge},
 	}
 
 	for _, tc := range badCases {
@@ -536,9 +536,13 @@ func TestEventLoopCodeModeAndSandboxCSP(t *testing.T) {
 		body map[string]any
 	}{
 		{"unknown mode rejected", map[string]any{"moduleId": "event-loop", "schemaVersion": 1, "mode": "wasm", "lang": "en", "stepIndex": 0, "input": map[string]any{"code": "1", "frameBudgetMs": 16}}},
+		{"unknown presetId in code rejected", map[string]any{"moduleId": "event-loop", "schemaVersion": 1, "mode": "code", "lang": "en", "stepIndex": 0, "input": map[string]any{"presetId": "does-not-exist", "code": "1", "frameBudgetMs": 16}}},
 		{"empty code rejected", map[string]any{"moduleId": "event-loop", "schemaVersion": 1, "mode": "code", "lang": "en", "stepIndex": 0, "input": map[string]any{"code": "   ", "frameBudgetMs": 16}}},
 		{"oversized code rejected", map[string]any{"moduleId": "event-loop", "schemaVersion": 1, "mode": "code", "lang": "en", "stepIndex": 0, "input": map[string]any{"code": strings.Repeat("x", 8193), "frameBudgetMs": 16}}},
 		{"query-cache oversized code rejected", map[string]any{"moduleId": "query-cache", "schemaVersion": 1, "mode": "code", "lang": "en", "stepIndex": 0, "input": map[string]any{"code": strings.Repeat("y", 8193)}}},
+		{"empty flag key rejected", map[string]any{"moduleId": "http-cache", "schemaVersion": 1, "mode": "declarative", "lang": "en", "stepIndex": 0, "input": map[string]any{"scenario": "max_age", "flags": map[string]bool{"": true}}}},
+		{"long flag key rejected", map[string]any{"moduleId": "http-cache", "schemaVersion": 1, "mode": "declarative", "lang": "en", "stepIndex": 0, "input": map[string]any{"scenario": "max_age", "flags": map[string]bool{strings.Repeat("a", 33): true}}}},
+		{"unsafe flag key rejected", map[string]any{"moduleId": "http-cache", "schemaVersion": 1, "mode": "declarative", "lang": "en", "stepIndex": 0, "input": map[string]any{"scenario": "max_age", "flags": map[string]bool{"bad key": true}}}},
 	}
 	for _, tc := range badCases {
 		b, _ := json.Marshal(tc.body)
@@ -547,6 +551,30 @@ func TestEventLoopCodeModeAndSandboxCSP(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: got %d want 400 body=%s", tc.name, rec.Code, rec.Body.String())
 		}
+	}
+
+	// Worst-case JSON-escaped 8 KB code (\u0001 expands 6x) must fit body limit.
+	escapedCode := strings.Repeat("\x01", 8191) + "a"
+	escapedBody, _ := json.Marshal(map[string]any{
+		"moduleId": "query-cache", "schemaVersion": 1, "mode": "code", "lang": "en", "stepIndex": 0,
+		"input": map[string]any{"code": escapedCode},
+	})
+	recEsc := httptest.NewRecorder()
+	handler.ServeHTTP(recEsc, httptest.NewRequest(http.MethodPost, "/api/v1/snapshots", bytes.NewReader(escapedBody)))
+	if recEsc.Code != http.StatusOK {
+		t.Fatalf("expected 200 for escaped 8 KB code (body=%d bytes), got %d %s", len(escapedBody), recEsc.Code, recEsc.Body.String())
+	}
+
+	// OG text uses singular "line" and ignores trailing newline.
+	_, _, badges := renderer.BuildCardText(store.Snapshot{
+		ModuleID:    "query-cache",
+		Mode:        "code",
+		Lang:        "en",
+		StepIndex:   0,
+		PayloadJSON: `{"code":"console.log(1);\n"}`,
+	}, "en")
+	if !strings.Contains(badges, "1 line ") {
+		t.Fatalf("expected singular '1 line' in OG badges, got %q", badges)
 	}
 
 	// Accept code mode for query-cache, react-rendering, and pipeline modules.
@@ -579,7 +607,7 @@ func TestEventLoopCodeModeAndSandboxCSP(t *testing.T) {
 		t.Fatalf("expected 200 on /sandbox.html, got %d", recSB.Code)
 	}
 	sbCSP := recSB.Header().Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'none'", "connect-src 'none'", "script-src 'self' 'unsafe-eval'", "frame-ancestors 'self'"} {
+	for _, want := range []string{"sandbox allow-scripts", "default-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'none'", "script-src 'self' 'unsafe-eval'", "frame-ancestors 'self'"} {
 		if !strings.Contains(sbCSP, want) {
 			t.Fatalf("sandbox CSP missing %q: %q", want, sbCSP)
 		}

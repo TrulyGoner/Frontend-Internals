@@ -10,7 +10,6 @@ import (
 	"io"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"frontend-internals-sandbox/contracts"
 )
@@ -198,6 +197,19 @@ func SnapshotRequest(reg *contracts.Registry, rawBody []byte) (ValidatedSnapshot
 	}, nil
 }
 
+func validatePresetID(spec contracts.ModuleSpec, presetID string) error {
+	if presetID == "" {
+		return nil
+	}
+	if len(presetID) > 64 || !safeIDRe.MatchString(presetID) {
+		return errors.New("invalid presetId")
+	}
+	if _, known := spec.PresetTitles[presetID]; !known {
+		return errors.New("unknown presetId")
+	}
+	return nil
+}
+
 func validateQueryCache(spec contracts.ModuleSpec, raw json.RawMessage) ([]byte, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("input is required")
@@ -207,13 +219,8 @@ func validateQueryCache(spec contracts.ModuleSpec, raw json.RawMessage) ([]byte,
 		return nil, fmt.Errorf("invalid query-cache input: %w", err)
 	}
 	lim := spec.Limits
-	if in.PresetID != "" {
-		if len(in.PresetID) > 64 || !safeIDRe.MatchString(in.PresetID) {
-			return nil, errors.New("invalid presetId")
-		}
-		if _, known := spec.PresetTitles[in.PresetID]; !known {
-			return nil, errors.New("unknown presetId")
-		}
+	if err := validatePresetID(spec, in.PresetID); err != nil {
+		return nil, err
 	}
 	in.QueryKey = strings.TrimSpace(in.QueryKey)
 	if in.QueryKey == "" || len([]rune(in.QueryKey)) > lim.MaxKeyLen {
@@ -333,15 +340,12 @@ func validateCodeInput(spec contracts.ModuleSpec, raw json.RawMessage, requireFr
 	if err := decodeStrict(raw, &in); err != nil {
 		return nil, fmt.Errorf("invalid %s code input: %w", spec.ID, err)
 	}
-	if in.PresetID != "" && (len(in.PresetID) > 64 || !safeIDRe.MatchString(in.PresetID)) {
-		return nil, errors.New("invalid presetId")
+	if err := validatePresetID(spec, in.PresetID); err != nil {
+		return nil, err
 	}
 	maxBytes := spec.Limits.MaxCodeBytes
 	if maxBytes <= 0 {
 		maxBytes = 8192
-	}
-	if !utf8.ValidString(in.Code) {
-		return nil, errors.New("code must be valid UTF-8")
 	}
 	if len(strings.TrimSpace(in.Code)) == 0 || len(in.Code) > maxBytes {
 		return nil, errors.New("code length out of range")
@@ -372,13 +376,8 @@ func validateEventLoop(spec contracts.ModuleSpec, raw json.RawMessage) ([]byte, 
 		return nil, fmt.Errorf("invalid event-loop input: %w", err)
 	}
 	lim := spec.Limits
-	if in.PresetID != "" {
-		if len(in.PresetID) > 64 || !safeIDRe.MatchString(in.PresetID) {
-			return nil, errors.New("invalid presetId")
-		}
-		if _, known := spec.PresetTitles[in.PresetID]; !known {
-			return nil, errors.New("unknown presetId")
-		}
+	if err := validatePresetID(spec, in.PresetID); err != nil {
+		return nil, err
 	}
 	if in.FrameBudgetMs < 8 || in.FrameBudgetMs > 100 {
 		return nil, errors.New("frameBudgetMs out of range")
@@ -466,13 +465,8 @@ func validateReactRendering(spec contracts.ModuleSpec, raw json.RawMessage) ([]b
 	if err := decodeStrict(raw, &in); err != nil {
 		return nil, fmt.Errorf("invalid react-rendering input: %w", err)
 	}
-	if in.PresetID != "" {
-		if len(in.PresetID) > 64 || !safeIDRe.MatchString(in.PresetID) {
-			return nil, errors.New("invalid presetId")
-		}
-		if _, known := spec.PresetTitles[in.PresetID]; !known {
-			return nil, errors.New("unknown presetId")
-		}
+	if err := validatePresetID(spec, in.PresetID); err != nil {
+		return nil, err
 	}
 	if !allowedRRScenario[in.Scenario] {
 		return nil, errors.New("invalid scenario")
@@ -543,19 +537,19 @@ func validateSimpleScenario(spec contracts.ModuleSpec, raw json.RawMessage, allo
 	if err := decodeStrict(raw, &in); err != nil {
 		return nil, fmt.Errorf("invalid %s input: %w", spec.ID, err)
 	}
-	if in.PresetID != "" {
-		if len(in.PresetID) > 64 || !safeIDRe.MatchString(in.PresetID) {
-			return nil, errors.New("invalid presetId")
-		}
-		if _, known := spec.PresetTitles[in.PresetID]; !known {
-			return nil, errors.New("unknown presetId")
-		}
+	if err := validatePresetID(spec, in.PresetID); err != nil {
+		return nil, err
 	}
 	if !allowed[in.Scenario] {
 		return nil, errors.New("invalid scenario")
 	}
 	if len(in.Flags) > 8 {
 		return nil, errors.New("too many flags")
+	}
+	for k := range in.Flags {
+		if k == "" || len(k) > 32 || !safeIDRe.MatchString(k) {
+			return nil, errors.New("invalid flag key")
+		}
 	}
 	return json.Marshal(in)
 }

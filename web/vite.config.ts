@@ -28,5 +28,20 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@codemirror/') || id.includes('node_modules/@lezer/')) return 'codemirror';
+          if (id.includes('node_modules')) return 'vendor';
+          if (id.includes('/entities/query-cache/')) return 'mod-query-cache';
+          if (id.includes('/entities/event-loop/')) return 'mod-event-loop';
+          if (id.includes('/entities/react-rendering/')) return 'mod-react-rendering';
+          if (id.includes('/entities/http-cache/')) return 'mod-http-cache';
+          if (id.includes('/entities/critical-rendering-path/')) return 'mod-crp';
+          if (id.includes('/entities/async-races/')) return 'mod-async-races';
+          if (id.includes('/entities/memory-storage-workers/')) return 'mod-memory-workers';
+        },
+      },
+    },
   },
 });

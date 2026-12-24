@@ -3,17 +3,18 @@ import {
   ErrorBoundary,
   PresenceSwap,
   RationalePanel,
+  StageHeader,
   TheoryPanel,
-  useSlidingIndicator,
 } from '@shared/ui';
 import type { QueryCacheInput } from '@entities/query-cache';
 import { PlaybackBar, type PlaybackAction, type PlaybackState } from '@features/playback';
+import { QueryCachePreview } from './QueryCachePreview';
 import { Visualizer } from './Visualizer';
 
 interface Props {
   locale: Locale;
   recordingMode: boolean;
-  stageTab: 'theory' | 'visualizer';
+  stageTab: 'theory' | 'visualizer' | 'preview';
   summaryText: string | null;
   activeInput: QueryCacheInput;
   theoryEntry: TheoryEntry;
@@ -29,9 +30,12 @@ interface Props {
   isFastForward: boolean;
   pauseProgress: number;
   translate: (locale: Locale, ref: I18nTextRef) => string;
-  onTabChange: (tab: 'theory' | 'visualizer') => void;
+  onTabChange: (tab: 'theory' | 'visualizer' | 'preview') => void;
   onDispatch: (action: PlaybackAction) => void;
+  onScrubMs?: (ms: number) => void;
   onResetPreset: () => void;
+  onOpenSections?: () => void;
+  onOpenInspector?: () => void;
 }
 
 export function QueryCacheStage({
@@ -52,11 +56,19 @@ export function QueryCacheStage({
   translate,
   onTabChange,
   onDispatch,
+  onScrubMs,
   onResetPreset,
+  onOpenSections,
+  onOpenInspector,
 }: Props) {
-  const { containerRef: tabsRef, rect: tabRect } = useSlidingIndicator(stageTab, locale);
   const effectiveTab = recordingMode ? 'visualizer' : stageTab;
   const currentStep = trace.steps[Math.min(playback.cursor, trace.steps.length - 1)];
+  const maxStepMs = Math.max(
+    ...trace.steps.map((s) => s.atMs),
+    ...trace.steps.map((s) => s.state.inFlight?.resolvesAtMs ?? 0),
+    ...trace.steps.map((s) => s.state.entry.gcScheduledAtMs ?? 0),
+    1000,
+  );
 
   const viewState = {
     tab: effectiveTab,
@@ -78,46 +90,21 @@ export function QueryCacheStage({
   return (
     <div className="stage">
       {!recordingMode && (
-        <div className="stage-header-row">
-          <div className="stage-tabs" role="tablist" ref={tabsRef}>
-            <span
-              className={tabRect.ready ? 'stage-tab-thumb is-ready' : 'stage-tab-thumb'}
-              style={{
-                width: `${tabRect.width}px`,
-                transform: `translateX(${tabRect.left}px)`,
-              }}
-              aria-hidden="true"
-            />
-            <button
-              type="button"
-              role="tab"
-              aria-selected={stageTab === 'theory'}
-              data-active={stageTab === 'theory'}
-              className={stageTab === 'theory' ? 'stage-tab is-active' : 'stage-tab'}
-              onClick={() => onTabChange('theory')}
-            >
-              {tShell(locale, 'tabTheory')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={stageTab === 'visualizer'}
-              data-active={stageTab === 'visualizer'}
-              className={stageTab === 'visualizer' ? 'stage-tab is-active' : 'stage-tab'}
-              onClick={() => onTabChange('visualizer')}
-            >
-              {tShell(locale, 'tabVisualizer')}
-            </button>
-          </div>
-          {summaryText && <p className="stage-summary">{summaryText}</p>}
-        </div>
+        <StageHeader
+          locale={locale}
+          stageTab={stageTab}
+          summaryText={summaryText}
+          onTabChange={onTabChange}
+          onOpenSections={onOpenSections}
+          onOpenInspector={onOpenInspector}
+        />
       )}
 
       <PresenceSwap
         stateKey={effectiveTab}
         value={viewState}
         exitMs={260}
-        className={`stage-swap dir-${effectiveTab === 'visualizer' ? 'forward' : 'back'}`}
+        className={`stage-swap dir-${effectiveTab === 'theory' ? 'back' : 'forward'}`}
       >
         {(v) =>
           v.tab === 'theory' ? (
@@ -129,17 +116,29 @@ export function QueryCacheStage({
           ) : (
             <div className="stage-viz-pane">
               <ErrorBoundary locale={v.locale} onReset={onResetPreset}>
-                <Visualizer
-                  locale={v.locale}
-                  input={v.input}
-                  steps={v.trace.steps}
-                  cursor={v.playback.cursor}
-                  playheadMs={v.playheadMs}
-                  effectActive={v.effectActive}
-                  isTravelling={v.isTravelling}
-                  isFastForward={v.isFastForward}
-                  onJump={(idx) => onDispatch({ type: 'SCRUB', cursor: idx })}
-                />
+                {v.tab === 'preview' ? (
+                  <QueryCachePreview
+                    locale={v.locale}
+                    input={v.input}
+                    steps={v.trace.steps}
+                    cursor={v.playback.cursor}
+                    playheadMs={v.playheadMs}
+                    maxStepMs={maxStepMs}
+                  />
+                ) : (
+                  <Visualizer
+                    locale={v.locale}
+                    input={v.input}
+                    steps={v.trace.steps}
+                    cursor={v.playback.cursor}
+                    playheadMs={v.playheadMs}
+                    effectActive={v.effectActive}
+                    isTravelling={v.isTravelling}
+                    isFastForward={v.isFastForward}
+                    onJump={(idx) => onDispatch({ type: 'SCRUB', cursor: idx })}
+                    onScrubMs={onScrubMs}
+                  />
+                )}
               </ErrorBoundary>
 
               {v.trace.warnings.length > 0 && (
@@ -165,6 +164,9 @@ export function QueryCacheStage({
                   state={v.playback}
                   dispatch={onDispatch}
                   compact={v.recordingMode}
+                  playheadMs={v.playheadMs}
+                  maxMs={maxStepMs}
+                  onScrubMs={onScrubMs}
                 />
               </div>
             </div>

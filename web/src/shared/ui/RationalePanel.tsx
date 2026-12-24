@@ -24,7 +24,7 @@ export function RationalePanel<TState>({
   const displayMs = Math.round(playheadMs);
 
   return (
-    <section className="narrative" aria-live="polite" aria-atomic="true">
+    <section className="narrative">
       <div className="narrative-meta">
         <span
           className={isFastForward ? 'time-badge mono num is-ff' : 'time-badge mono num'}
@@ -38,32 +38,34 @@ export function RationalePanel<TState>({
         <span className="narrative-actor mono">{step.trigger.actor}</span>
       </div>
 
-      <PresenceSwap
-        stateKey={`${step.index}-${locale}`}
-        value={step}
-        exitMs={190}
-        className="narrative-swap"
-      >
-        {(s) => (
-          <div className="narrative-content">
-            <h2 className="narrative-title">{translate(locale, s.title)}</h2>
-            <p className="narrative-body">{translate(locale, s.explanation)}</p>
+      <div aria-live="polite" aria-atomic="true">
+        <PresenceSwap
+          stateKey={`${step.index}-${locale}`}
+          value={step}
+          exitMs={190}
+          className="narrative-swap"
+        >
+          {(s) => (
+            <div className="narrative-content">
+              <h2 className="narrative-title">{translate(locale, s.title)}</h2>
+              <p className="narrative-body">{translate(locale, s.explanation)}</p>
 
-            <div className="diff-strip">
-              {s.changes.length === 0 ? (
-                <span className="muted-line">{tShell(locale, 'noChanges')}</span>
-              ) : (
-                s.changes.map((c, idx) => (
-                  <span key={`${c.path}-${idx}`} className={`diff-tag diff-${c.kind}`}>
-                    <span className="diff-sig mono">{tShell(locale, `change_${c.kind}`)}</span>
-                    <span>{translate(locale, c.label)}</span>
-                  </span>
-                ))
-              )}
+              <div className="diff-strip">
+                {s.changes.length === 0 ? (
+                  <span className="muted-line">{tShell(locale, 'noChanges')}</span>
+                ) : (
+                  s.changes.map((c, idx) => (
+                    <span key={`${c.path}-${idx}`} className={`diff-tag diff-${c.kind}`}>
+                      <span className="diff-sig mono">{tShell(locale, `change_${c.kind}`)}</span>
+                      <span>{translate(locale, c.label)}</span>
+                    </span>
+                  ))
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </PresenceSwap>
+          )}
+        </PresenceSwap>
+      </div>
 
       <div className="dwell-bar" aria-hidden="true">
         <div

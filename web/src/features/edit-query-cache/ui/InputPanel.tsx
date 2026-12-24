@@ -21,15 +21,17 @@ const EVENT_KINDS: QueryEventKind[] = [
   'unmount_observer',
   'invalidate',
   'window_focus',
+  'go_offline',
+  'go_online',
+  'mutate_optimistic',
+  'switch_key',
 ];
 
 export function InputPanel({ locale, value, errorKey, onChange }: Props) {
   const [tab, setTab] = useState<'config' | 'events'>('config');
 
   function patch<K extends keyof QueryCacheInput>(key: K, fieldVal: QueryCacheInput[K]) {
-    const next: QueryCacheInput = { ...value, [key]: fieldVal };
-    delete next.presetId;
-    onChange(next);
+    onChange({ ...value, [key]: fieldVal });
   }
 
   function updateEvent(idx: number, nextEv: Partial<QueryEventInput>) {
@@ -76,7 +78,7 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
           className={tab === 'events' ? 'tab is-active' : 'tab'}
           onClick={() => setTab('events')}
         >
-          {tShell(locale, 'tabEvents')}
+          {tShell(locale, 'tabTriggers')}
           <span className="tab-count num">{value.events.length}</span>
         </button>
       </div>
@@ -109,6 +111,7 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
                     min={0}
                     max={QUERY_CACHE_LIMITS.maxStaleTimeMs}
                     step={500}
+                    disabled={Boolean(snap.value.infiniteStale)}
                     value={snap.value.staleTimeMs}
                     onChange={(e) => patch('staleTimeMs', Number(e.target.value))}
                   />
@@ -149,7 +152,7 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
                     onChange={(e) => patch('retryCount', Number(e.target.value))}
                   />
                 </label>
-                <label className="field field-wide">
+                <label className="field">
                   <span className="label-prose">{tQC(snap.locale, 'param.failFirstN')}</span>
                   <input
                     type="number"
@@ -161,9 +164,29 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
                     onChange={(e) => patch('failFirstNAttempts', Number(e.target.value))}
                   />
                 </label>
+                <label className="field">
+                  <span className="label-prose">{tQC(snap.locale, 'param.failFromAttempt')}</span>
+                  <input
+                    type="number"
+                    className="num mono"
+                    min={1}
+                    max={QUERY_CACHE_LIMITS.maxRetryCount + 2}
+                    step={1}
+                    value={snap.value.failFromAttempt ?? 1}
+                    onChange={(e) => patch('failFromAttempt', Number(e.target.value))}
+                  />
+                </label>
               </div>
 
               <div className="toggle-list">
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(snap.value.infiniteStale)}
+                    onChange={(e) => patch('infiniteStale', e.target.checked)}
+                  />
+                  <span className="label-tech">{tQC(snap.locale, 'param.infiniteStale')}</span>
+                </label>
                 <label className="check-row">
                   <input
                     type="checkbox"
@@ -179,6 +202,38 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
                     onChange={(e) => patch('refetchOnWindowFocus', e.target.checked)}
                   />
                   <span className="label-tech">{tQC(snap.locale, 'param.refetchOnWindowFocus')}</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={snap.value.refetchOnReconnect ?? true}
+                    onChange={(e) => patch('refetchOnReconnect', e.target.checked)}
+                  />
+                  <span className="label-tech">{tQC(snap.locale, 'param.refetchOnReconnect')}</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(snap.value.abortOnUnmount)}
+                    onChange={(e) => patch('abortOnUnmount', e.target.checked)}
+                  />
+                  <span className="label-tech">{tQC(snap.locale, 'param.abortOnUnmount')}</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(snap.value.skipRetryOn4xx)}
+                    onChange={(e) => patch('skipRetryOn4xx', e.target.checked)}
+                  />
+                  <span className="label-tech">{tQC(snap.locale, 'param.skipRetryOn4xx')}</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(snap.value.placeholderPrevData)}
+                    onChange={(e) => patch('placeholderPrevData', e.target.checked)}
+                  />
+                  <span className="label-tech">{tQC(snap.locale, 'param.placeholderPrevData')}</span>
                 </label>
               </div>
             </div>
@@ -205,8 +260,10 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
                         updateEvent(
                           idx,
                           kind === 'mount_observer' || kind === 'unmount_observer'
-                            ? { kind, observerId: ev.observerId ?? 'ObserverA' }
-                            : { kind, observerId: undefined },
+                            ? { kind, observerId: ev.observerId ?? 'ObserverA', targetKey: undefined }
+                            : kind === 'switch_key'
+                              ? { kind, observerId: undefined, targetKey: ev.targetKey ?? '["items", 2]' }
+                              : { kind, observerId: undefined, targetKey: undefined },
                         );
                       }}
                     >
@@ -224,6 +281,16 @@ export function InputPanel({ locale, value, errorKey, onChange }: Props) {
                         maxLength={QUERY_CACHE_LIMITS.maxObserverIdLen}
                         value={ev.observerId ?? ''}
                         onChange={(e) => updateEvent(idx, { observerId: e.target.value })}
+                      />
+                    )}
+                    {ev.kind === 'switch_key' && (
+                      <input
+                        type="text"
+                        className="mono ev-obs"
+                        aria-label={tQC(snap.locale, 'param.queryKey')}
+                        maxLength={QUERY_CACHE_LIMITS.maxKeyLen}
+                        value={ev.targetKey ?? ''}
+                        onChange={(e) => updateEvent(idx, { targetKey: e.target.value })}
                       />
                     )}
                     <button

@@ -27,9 +27,16 @@ export function ShareButton({ locale, onShare }: Props) {
 
   return (
     <div className="share-wrap">
-      <button type="button" className="btn-secondary" onClick={handleClick} disabled={busy}>
+      <button
+        type="button"
+        className="btn-secondary header-icon-collapse"
+        aria-label={busy ? tShell(locale, 'sharing') : tShell(locale, 'share')}
+        title={tShell(locale, 'share')}
+        onClick={handleClick}
+        disabled={busy}
+      >
         <IconShare />
-        <span>{busy ? tShell(locale, 'sharing') : tShell(locale, 'share')}</span>
+        <span className="header-btn-label">{busy ? tShell(locale, 'sharing') : tShell(locale, 'share')}</span>
       </button>
       {toast && (
         <span className="share-toast" role="status">

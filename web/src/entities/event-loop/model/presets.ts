@@ -1,0 +1,420 @@
+import type { ScenarioPreset } from '@shared/lib';
+import type { EventLoopInput } from './types';
+
+/**
+ * Module 2 curriculum: Event Loop & JS Runtime (25 sections across 3 levels).
+ */
+export const EVENT_LOOP_PRESETS: ScenarioPreset<EventLoopInput>[] = [
+  {
+    id: 'sync-call-stack',
+    level: 1,
+    order: 1,
+    category: 'basics',
+    titleKey: 'preset.sync-call-stack.title',
+    summaryKey: 'preset.sync-call-stack.summary',
+    input: {
+      presetId: 'sync-call-stack',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'sync', label: 'main()', atMs: 0, durationMs: 4 },
+        { id: 't2', kind: 'sync', label: 'parseInput()', atMs: 4, durationMs: 6 },
+        { id: 't3', kind: 'sync', label: 'updateDOM()', atMs: 10, durationMs: 4 },
+      ],
+    },
+  },
+  {
+    id: 'set-timeout-zero',
+    level: 1,
+    order: 2,
+    category: 'basics',
+    titleKey: 'preset.set-timeout-zero.title',
+    summaryKey: 'preset.set-timeout-zero.summary',
+    input: {
+      presetId: 'set-timeout-zero',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'sync', label: 'console.log("A")', atMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'set_timeout', label: 'timeout(0)', atMs: 2, delayMs: 0, durationMs: 3 },
+        { id: 't3', kind: 'sync', label: 'console.log("B")', atMs: 2, durationMs: 5 },
+      ],
+    },
+  },
+  {
+    id: 'sync-blocks-zero-timeout',
+    level: 1,
+    order: 3,
+    category: 'bug',
+    titleKey: 'preset.sync-blocks-zero-timeout.title',
+    summaryKey: 'preset.sync-blocks-zero-timeout.summary',
+    input: {
+      presetId: 'sync-blocks-zero-timeout',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'timeout(0)', atMs: 0, delayMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'sync', label: 'parseJSON()', atMs: 0, durationMs: 12 },
+        { id: 't3', kind: 'sync', label: 'buildIndex()', atMs: 12, durationMs: 10 },
+      ],
+    },
+  },
+  {
+    id: 'micro-vs-macro',
+    level: 1,
+    order: 4,
+    category: 'basics',
+    titleKey: 'preset.micro-vs-macro.title',
+    summaryKey: 'preset.micro-vs-macro.summary',
+    input: {
+      presetId: 'micro-vs-macro',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'setTimeout(0)', atMs: 0, delayMs: 0, durationMs: 3 },
+        { id: 't2', kind: 'promise_then', label: 'Promise.then', atMs: 0, durationMs: 2 },
+        { id: 't3', kind: 'sync', label: 'sync script', atMs: 0, durationMs: 4 },
+      ],
+    },
+  },
+  {
+    id: 'queue-microtask-vs-promise',
+    level: 1,
+    order: 5,
+    category: 'basics',
+    titleKey: 'preset.queue-microtask-vs-promise.title',
+    summaryKey: 'preset.queue-microtask-vs-promise.summary',
+    input: {
+      presetId: 'queue-microtask-vs-promise',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'microtask', label: 'queueMicrotask', atMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'promise_then', label: 'Promise.then', atMs: 0, durationMs: 2 },
+        { id: 't3', kind: 'microtask', label: 'queueMicrotask #2', atMs: 0, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'nested-microtasks',
+    level: 2,
+    order: 6,
+    category: 'pattern',
+    titleKey: 'preset.nested-microtasks.title',
+    summaryKey: 'preset.nested-microtasks.summary',
+    input: {
+      presetId: 'nested-microtasks',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'macrotask', atMs: 0, delayMs: 0, durationMs: 3 },
+        { id: 't2', kind: 'nested_micro', label: 'Promise #1', atMs: 0, durationMs: 2 },
+        { id: 't3', kind: 'sync', label: 'start()', atMs: 0, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'promise-chain-interleaving',
+    level: 2,
+    order: 7,
+    category: 'pattern',
+    titleKey: 'preset.promise-chain-interleaving.title',
+    summaryKey: 'preset.promise-chain-interleaving.summary',
+    input: {
+      presetId: 'promise-chain-interleaving',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'nested_micro', label: 'Chain A', atMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'nested_micro', label: 'Chain B', atMs: 0, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'microtask-from-macrotask',
+    level: 2,
+    order: 8,
+    category: 'pattern',
+    titleKey: 'preset.microtask-from-macrotask.title',
+    summaryKey: 'preset.microtask-from-macrotask.summary',
+    input: {
+      presetId: 'microtask-from-macrotask',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'timer #1', atMs: 0, delayMs: 0, durationMs: 3 },
+        { id: 't2', kind: 'promise_then', label: 'micro in #1', atMs: 3, durationMs: 2 },
+        { id: 't3', kind: 'set_timeout', label: 'timer #2', atMs: 0, delayMs: 1, durationMs: 3 },
+      ],
+    },
+  },
+  {
+    id: 'async-await-under-hood',
+    level: 2,
+    order: 9,
+    category: 'basics',
+    titleKey: 'preset.async-await-under-hood.title',
+    summaryKey: 'preset.async-await-under-hood.summary',
+    input: {
+      presetId: 'async-await-under-hood',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'async_await', label: 'loadUser()', atMs: 0, durationMs: 6 },
+        { id: 't2', kind: 'sync', label: 'nextLine()', atMs: 3, durationMs: 3 },
+      ],
+    },
+  },
+  {
+    id: 'async-await-with-timer',
+    level: 2,
+    order: 10,
+    category: 'basics',
+    titleKey: 'preset.async-await-with-timer.title',
+    summaryKey: 'preset.async-await-with-timer.summary',
+    input: {
+      presetId: 'async-await-with-timer',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'setTimeout(0)', atMs: 0, delayMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'async_await', label: 'fetchProfile()', atMs: 0, durationMs: 4 },
+        { id: 't3', kind: 'promise_then', label: 'Promise.then', atMs: 0, durationMs: 2 },
+        { id: 't4', kind: 'sync', label: 'afterCall()', atMs: 1, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'raf-frame-sync',
+    level: 3,
+    order: 11,
+    category: 'pattern',
+    titleKey: 'preset.raf-frame-sync.title',
+    summaryKey: 'preset.raf-frame-sync.summary',
+    input: {
+      presetId: 'raf-frame-sync',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'sync', label: 'setupAnim()', atMs: 0, durationMs: 4 },
+        { id: 't2', kind: 'raf', label: 'rAF step 1', atMs: 4, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'promise-raf-timeout-order',
+    level: 3,
+    order: 12,
+    category: 'pattern',
+    titleKey: 'preset.promise-raf-timeout-order.title',
+    summaryKey: 'preset.promise-raf-timeout-order.summary',
+    input: {
+      presetId: 'promise-raf-timeout-order',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'setTimeout(0)', atMs: 0, delayMs: 0, durationMs: 3 },
+        { id: 't2', kind: 'raf', label: 'requestAnimationFrame', atMs: 0, durationMs: 2 },
+        { id: 't3', kind: 'promise_then', label: 'Promise.then', atMs: 0, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'raf-double-frame',
+    level: 3,
+    order: 13,
+    category: 'pattern',
+    titleKey: 'preset.raf-double-frame.title',
+    summaryKey: 'preset.raf-double-frame.summary',
+    input: {
+      presetId: 'raf-double-frame',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'raf', label: 'rAF frame #1', atMs: 0, durationMs: 4 },
+        { id: 't2', kind: 'sync', label: 'measureLayout()', atMs: 4, durationMs: 5 },
+        { id: 't3', kind: 'raf', label: 'rAF frame #2', atMs: 26, durationMs: 4 },
+      ],
+    },
+  },
+  {
+    id: 'request-idle-callback',
+    level: 3,
+    order: 14,
+    category: 'pattern',
+    titleKey: 'preset.request-idle-callback.title',
+    summaryKey: 'preset.request-idle-callback.summary',
+    input: {
+      presetId: 'request-idle-callback',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'idle_callback', label: 'sendAnalytics()', atMs: 0, durationMs: 3 },
+        { id: 't2', kind: 'promise_then', label: 'Promise.then', atMs: 0, durationMs: 2 },
+        { id: 't3', kind: 'set_timeout', label: 'setTimeout(0)', atMs: 0, delayMs: 0, durationMs: 3 },
+      ],
+    },
+  },
+  {
+    id: 'microtask-starvation',
+    level: 4,
+    order: 15,
+    category: 'bug',
+    titleKey: 'preset.microtask-starvation.title',
+    summaryKey: 'preset.microtask-starvation.summary',
+    input: {
+      presetId: 'microtask-starvation',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'UI click handler', atMs: 0, delayMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'raf', label: 'Frame paint', atMs: 0, durationMs: 2 },
+        { id: 't3', kind: 'micro_storm', label: 'Recursive microtask', atMs: 0, durationMs: 4 },
+      ],
+    },
+  },
+  {
+    id: 'long-task-jank',
+    level: 4,
+    order: 16,
+    category: 'bug',
+    titleKey: 'preset.long-task-jank.title',
+    summaryKey: 'preset.long-task-jank.summary',
+    input: {
+      presetId: 'long-task-jank',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'long_task', label: 'heavyLoop()', atMs: 0, durationMs: 80 },
+        { id: 't2', kind: 'raf', label: 'Frame update', atMs: 10, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'timer-drift-under-long-task',
+    level: 4,
+    order: 17,
+    category: 'bug',
+    titleKey: 'preset.timer-drift-under-long-task.title',
+    summaryKey: 'preset.timer-drift-under-long-task.summary',
+    input: {
+      presetId: 'timer-drift-under-long-task',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_timeout', label: 'heartbeat(5ms)', atMs: 0, delayMs: 5, durationMs: 3 },
+        { id: 't2', kind: 'long_task', label: 'compressData()', atMs: 2, durationMs: 60 },
+      ],
+    },
+  },
+  {
+    id: 'yield-chunking',
+    level: 4,
+    order: 18,
+    category: 'pattern',
+    titleKey: 'preset.yield-chunking.title',
+    summaryKey: 'preset.yield-chunking.summary',
+    input: {
+      presetId: 'yield-chunking',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'chunked_task', label: 'processRows', atMs: 0, durationMs: 48, chunks: 4 },
+      ],
+    },
+  },
+  {
+    id: 'chunked-with-raf-animation',
+    level: 4,
+    order: 19,
+    category: 'pattern',
+    titleKey: 'preset.chunked-with-raf-animation.title',
+    summaryKey: 'preset.chunked-with-raf-animation.summary',
+    input: {
+      presetId: 'chunked-with-raf-animation',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'chunked_task', label: 'indexDocs', atMs: 0, durationMs: 50, chunks: 5 },
+        { id: 't2', kind: 'raf', label: 'spinner rAF', atMs: 5, durationMs: 2 },
+        { id: 't3', kind: 'raf', label: 'spinner rAF #2', atMs: 22, durationMs: 2 },
+      ],
+    },
+  },
+  {
+    id: 'set-interval-drift',
+    level: 5,
+    order: 20,
+    category: 'bug',
+    titleKey: 'preset.set-interval-drift.title',
+    summaryKey: 'preset.set-interval-drift.summary',
+    input: {
+      presetId: 'set-interval-drift',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'set_interval', label: 'poll()', atMs: 0, delayMs: 10, durationMs: 14, repeats: 3 },
+      ],
+    },
+  },
+  {
+    id: 'recursive-timeout-vs-interval',
+    level: 5,
+    order: 21,
+    category: 'pattern',
+    titleKey: 'preset.recursive-timeout-vs-interval.title',
+    summaryKey: 'preset.recursive-timeout-vs-interval.summary',
+    input: {
+      presetId: 'recursive-timeout-vs-interval',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'recursive_timer', label: 'tick()', atMs: 0, delayMs: 10, durationMs: 14, repeats: 3 },
+      ],
+    },
+  },
+  {
+    id: 'message-channel-fast-macro',
+    level: 5,
+    order: 22,
+    category: 'edge',
+    titleKey: 'preset.message-channel-fast-macro.title',
+    summaryKey: 'preset.message-channel-fast-macro.summary',
+    input: {
+      presetId: 'message-channel-fast-macro',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'nested_timeout', label: 'nestedTimeout', atMs: 0, delayMs: 0, durationMs: 1, repeats: 6 },
+        { id: 't2', kind: 'message_channel', label: 'port.postMessage', atMs: 0, durationMs: 1, repeats: 4 },
+      ],
+    },
+  },
+  {
+    id: 'nested-timeout-4ms-clamp',
+    level: 5,
+    order: 23,
+    category: 'edge',
+    titleKey: 'preset.nested-timeout-4ms-clamp.title',
+    summaryKey: 'preset.nested-timeout-4ms-clamp.summary',
+    input: {
+      presetId: 'nested-timeout-4ms-clamp',
+      frameBudgetMs: 16,
+      tasks: [
+        { id: 't1', kind: 'nested_timeout', label: 'setTimeout(0)', atMs: 0, delayMs: 0, durationMs: 1, repeats: 8 },
+      ],
+    },
+  },
+  {
+    id: 'background-tab-throttling',
+    level: 5,
+    order: 24,
+    category: 'edge',
+    titleKey: 'preset.background-tab-throttling.title',
+    summaryKey: 'preset.background-tab-throttling.summary',
+    input: {
+      presetId: 'background-tab-throttling',
+      frameBudgetMs: 16,
+      backgroundTab: true,
+      tasks: [
+        { id: 't1', kind: 'sync', label: 'tab hidden', atMs: 0, durationMs: 3 },
+        { id: 't2', kind: 'set_timeout', label: 'timer(100)', atMs: 3, delayMs: 100, durationMs: 4 },
+      ],
+    },
+  },
+  {
+    id: 'interval-hidden-tab',
+    level: 5,
+    order: 25,
+    category: 'bug',
+    titleKey: 'preset.interval-hidden-tab.title',
+    summaryKey: 'preset.interval-hidden-tab.summary',
+    input: {
+      presetId: 'interval-hidden-tab',
+      frameBudgetMs: 16,
+      backgroundTab: true,
+      tasks: [
+        { id: 't1', kind: 'sync', label: 'visibilitychange', atMs: 0, durationMs: 2 },
+        { id: 't2', kind: 'set_interval', label: 'pollMetrics()', atMs: 2, delayMs: 100, durationMs: 4, repeats: 3 },
+      ],
+    },
+  },
+];

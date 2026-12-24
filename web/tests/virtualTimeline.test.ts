@@ -3,8 +3,10 @@ import {
   advanceTimeline,
   computeGapWarp,
   createTimelineCursor,
+  easeInOutCubic,
   EFFECT_PHASE_MS,
   eventPauseMs,
+  scrubToMs,
   startFromCurrent,
 } from '@features/playback';
 
@@ -21,6 +23,31 @@ describe('virtualTimeline', () => {
     const warped = computeGapWarp(10000, 1);
     expect(warped.isFastForward).toBe(true);
     expect(warped.realDurationMs).toBeLessThanOrEqual(2200);
+  });
+
+  it('enforces higher minimum travel duration and proportional speed for short timelines', () => {
+    expect(computeGapWarp(20, 1).realDurationMs).toBe(750);
+    expect(computeGapWarp(20, 2).realDurationMs).toBe(400);
+    expect(computeGapWarp(20, 0.5).realDurationMs).toBe(1500);
+    expect(computeGapWarp(80, 1, 80).realDurationMs).toBe(2200);
+    expect(computeGapWarp(40, 1, 80).realDurationMs).toBe(1300);
+  });
+
+  it('applies symmetric cubic easing across travel ratio', () => {
+    expect(easeInOutCubic(0)).toBe(0);
+    expect(easeInOutCubic(0.5)).toBe(0.5);
+    expect(easeInOutCubic(1)).toBe(1);
+    expect(easeInOutCubic(0.25)).toBeLessThan(0.25);
+    expect(easeInOutCubic(0.75)).toBeGreaterThan(0.75);
+  });
+
+  it('scrubs continuously to arbitrary ms with cursor clamped', () => {
+    const times = [0, 0, 400, 1200];
+    expect(scrubToMs(-50, times)).toEqual({ cursor: 0, playheadMs: 0 });
+    expect(scrubToMs(0, times)).toEqual({ cursor: 0, playheadMs: 0 });
+    expect(scrubToMs(1, times)).toEqual({ cursor: 1, playheadMs: 1 });
+    expect(scrubToMs(650, times)).toEqual({ cursor: 2, playheadMs: 650 });
+    expect(scrubToMs(1500, times)).toEqual({ cursor: 3, playheadMs: 1500 });
   });
 
   it('interpolates continuously through travel and stops cleanly at end', () => {

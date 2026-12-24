@@ -112,7 +112,7 @@ export async function decodeShareHash(hash: string): Promise<DecodeResult> {
     typeof m !== 'string' ||
     m.length === 0 ||
     m.length > 64 ||
-    mode !== 'declarative' ||
+    (mode !== 'declarative' && mode !== 'code') ||
     (lang !== 'ru' && lang !== 'en') ||
     typeof s !== 'number' ||
     !Number.isInteger(s) ||

@@ -2,8 +2,10 @@ import type { PlaybackSpeed } from './playback';
 
 export const EFFECT_PHASE_MS = 320;
 export const FAST_FORWARD_THRESHOLD_MS = 3000;
-export const BASE_VIRTUAL_MS_PER_REAL_SEC = 833; // ~1.2s real time per 1s virtual at 1x
+export const BASE_VIRTUAL_MS_PER_REAL_SEC = 833; 
 export const MAX_GAP_REAL_MS_AT_1X = 2200;
+export const FULL_SPAN_REAL_MS_AT_1X = 2600;
+export const MIN_TRAVEL_REAL_MS_AT_1X = 750;
 
 export type ClockSubPhase = 'dwell' | 'travel';
 
@@ -23,9 +25,26 @@ export function eventPauseMs(speed: PlaybackSpeed): number {
   return Math.min(4000, Math.max(800, Math.round(2200 / speed)));
 }
 
+export function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+export function scrubToMs(ms: number, stepTimes: number[]): { cursor: number; playheadMs: number } {
+  if (stepTimes.length === 0) return { cursor: 0, playheadMs: 0 };
+  const clamped = Math.max(0, ms);
+  if (clamped === 0) return { cursor: 0, playheadMs: 0 };
+  let cursor = 0;
+  for (let i = 0; i < stepTimes.length; i++) {
+    if (stepTimes[i] <= clamped) cursor = i;
+    else break;
+  }
+  return { cursor, playheadMs: clamped };
+}
+
 export function computeGapWarp(
   gapMs: number,
   speed: PlaybackSpeed,
+  totalSpanMs = 0,
 ): { realDurationMs: number; isFastForward: boolean } {
   const safeGap = Math.max(0, gapMs);
   if (safeGap === 0) {
@@ -36,7 +55,14 @@ export function computeGapWarp(
   if (safeGap > FAST_FORWARD_THRESHOLD_MS && naturalRealMs > maxRealMs) {
     return { realDurationMs: Math.round(maxRealMs), isFastForward: true };
   }
-  return { realDurationMs: Math.max(180, Math.round(naturalRealMs)), isFastForward: false };
+  const proportionalRealMs =
+    totalSpanMs > 0 ? (safeGap / totalSpanMs) * (FULL_SPAN_REAL_MS_AT_1X / speed) : 0;
+  const minRealMs = Math.max(400, Math.round(MIN_TRAVEL_REAL_MS_AT_1X / speed));
+  const realDurationMs = Math.min(
+    Math.round(maxRealMs),
+    Math.max(minRealMs, Math.round(Math.max(naturalRealMs, proportionalRealMs))),
+  );
+  return { realDurationMs, isFastForward: false };
 }
 
 export function createTimelineCursor(cursor: number, atMs: number): TimelineCursor {
@@ -53,9 +79,6 @@ export function createTimelineCursor(cursor: number, atMs: number): TimelineCurs
   };
 }
 
-/**
- * Transitions straight out of the current step when the user presses Play.
- */
 export function startFromCurrent(
   currentCursor: number,
   stepTimes: number[],
@@ -91,7 +114,7 @@ export function advanceTimeline(
   speed: PlaybackSpeed,
 ): TimelineCursor {
   if (state.ended || stepTimes.length === 0) return state;
-  const dt = Math.min(Math.max(0, realDtMs), 100); // Guard huge tab-switch deltas.
+  const dt = Math.min(Math.max(0, realDtMs), 100); 
   const last = stepTimes.length - 1;
 
   if (state.subPhase === 'dwell') {
@@ -118,7 +141,8 @@ export function advanceTimeline(
     if (toMs <= fromMs) {
       return createTimelineCursor(nextIdx, toMs);
     }
-    const warp = computeGapWarp(toMs - fromMs, speed);
+    const totalSpanMs = Math.max(0, (stepTimes[last] ?? 0) - (stepTimes[0] ?? 0));
+    const warp = computeGapWarp(toMs - fromMs, speed, totalSpanMs);
     return {
       cursor: state.cursor,
       playheadMs: fromMs,
@@ -132,18 +156,18 @@ export function advanceTimeline(
     };
   }
 
-  // Travelling continuously between step[cursor] and step[cursor + 1].
   const gapMs = Math.max(0, state.travelToMs - state.travelFromMs);
-  const warp = computeGapWarp(gapMs, speed);
+  const totalSpanMs = Math.max(0, (stepTimes[last] ?? 0) - (stepTimes[0] ?? 0));
+  const warp = computeGapWarp(gapMs, speed, totalSpanMs);
   const nextTravel = state.travelElapsedMs + dt;
   if (warp.realDurationMs === 0 || nextTravel >= warp.realDurationMs) {
     return createTimelineCursor(Math.min(state.cursor + 1, last), state.travelToMs);
   }
-  const ratio = nextTravel / warp.realDurationMs;
+  const ratio = Math.min(1, nextTravel / warp.realDurationMs);
   return {
     ...state,
     travelElapsedMs: nextTravel,
-    playheadMs: state.travelFromMs + gapMs * ratio,
+    playheadMs: state.travelFromMs + gapMs * easeInOutCubic(ratio),
     isFastForward: warp.isFastForward,
   };
 }

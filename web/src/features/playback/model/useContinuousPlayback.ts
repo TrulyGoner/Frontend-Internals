@@ -5,13 +5,12 @@ import {
   createTimelineCursor,
   EFFECT_PHASE_MS,
   eventPauseMs,
+  scrubToMs,
   startFromCurrent,
   type TimelineCursor,
 } from './virtualTimeline';
 
-/**
- * Combines discrete playback FSM with continuous requestAnimationFrame virtual clock.
- */
+
 export function useContinuousPlayback(stepTimes: number[]) {
   const stepTimesRef = useRef(stepTimes);
   stepTimesRef.current = stepTimes;
@@ -45,12 +44,23 @@ export function useContinuousPlayback(stepTimes: number[]) {
   );
 
   const loadTrace = useCallback(
-    (times: number[], initialCursor = 0) => {
+    (times: number[], initialCursor = 0, autoPlay = false) => {
       const clamped = Math.min(Math.max(0, initialCursor), Math.max(0, times.length - 1));
+      stepTimesRef.current = times;
       dispatchRaw({ type: 'LOAD_TRACE', totalSteps: times.length, initialCursor: clamped });
+      if (autoPlay && times.length > 1) {
+        const started = startFromCurrent(clamped, times);
+        setClockSync(started);
+        if (started.ended) {
+          dispatchRaw({ type: 'SCRUB', cursor: started.cursor });
+        } else {
+          dispatchRaw({ type: 'ADVANCE_TO', cursor: started.cursor });
+        }
+        return;
+      }
       snapToCursor(clamped, times);
     },
-    [snapToCursor],
+    [setClockSync, snapToCursor],
   );
 
   const dispatch = useCallback(
@@ -123,6 +133,18 @@ export function useContinuousPlayback(stepTimes: number[]) {
     return () => window.cancelAnimationFrame(rafId);
   }, [playback.status, setClockSync]);
 
+  const scrubMs = useCallback(
+    (ms: number) => {
+      const { cursor, playheadMs } = scrubToMs(ms, stepTimesRef.current);
+      dispatchRaw({ type: 'SCRUB', cursor });
+      setClockSync({
+        ...createTimelineCursor(cursor, playheadMs),
+        dwellElapsedMs: EFFECT_PHASE_MS,
+      });
+    },
+    [setClockSync],
+  );
+
   const isPlaying = playback.status === 'playing';
   const isTravelling = isPlaying && clockState.subPhase === 'travel';
   const isDwelling = isPlaying && clockState.subPhase === 'dwell';
@@ -138,6 +160,7 @@ export function useContinuousPlayback(stepTimes: number[]) {
     effectActive,
     pauseProgress,
     dispatch,
+    scrubMs,
     loadTrace,
   };
 }

@@ -11,7 +11,7 @@
   /* Текст */
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-muted: #94A3B8;
+  --text-muted: #64748B;
 
   /* Семантика таймлайна и статусов */
   --color-network: #3B82F6;
@@ -44,7 +44,7 @@
 
   --text-primary: #F1F5F9;
   --text-secondary: #94A3B8;
-  --text-muted: #64748B;
+  --text-muted: #8B9BB4;
 
   --color-network: #60A5FA;
   --color-network-bg: rgba(96, 165, 250, 0.16);

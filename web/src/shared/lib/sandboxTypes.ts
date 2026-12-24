@@ -1,7 +1,7 @@
 import type { I18nTextRef, Locale } from './types';
 
 export type { I18nTextRef, Locale };
-export type InputMode = 'declarative'; // Future seam: 'declarative' | 'code'
+export type InputMode = 'declarative' | 'code';
 
 export interface TheoryEntry {
   title: string;
@@ -44,8 +44,12 @@ export interface ExecutionTrace<TState> {
   warnings: I18nTextRef[];
 }
 
+export type LessonLevel = 1 | 2 | 3 | 4 | 5;
+
 export interface ScenarioPreset<TInput> {
   id: string;
+  level: LessonLevel;
+  order: number;
   category: 'basics' | 'bug' | 'pattern' | 'edge';
   titleKey: string;
   summaryKey: string;

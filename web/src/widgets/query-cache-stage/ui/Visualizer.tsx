@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { tQC, type QueryCacheInput, type QueryCacheState } from '@entities/query-cache';
+import { queryCacheModule, tQC, type QueryCacheInput, type QueryCacheState } from '@entities/query-cache';
 import type { Locale, TraceStep } from '@shared/lib';
-import { IconFlowArrow, PresenceCollapse, PresenceSwap, usePresenceList } from '@shared/ui';
+import { FlowBadge, PresenceCollapse, PresenceSwap, SpanBar, usePresenceList, useTimelineScrub } from '@shared/ui';
 
 interface Props {
   locale: Locale;
@@ -13,6 +13,7 @@ interface Props {
   isTravelling: boolean;
   isFastForward: boolean;
   onJump: (index: number) => void;
+  onScrubMs?: (ms: number) => void;
 }
 
 interface Span {
@@ -115,13 +116,20 @@ export function Visualizer({
   isTravelling,
   isFastForward,
   onJump,
+  onScrubMs,
 }: Props) {
   const step = steps[cursor];
   const state = step.state;
   const changedPaths = new Set(step.changes.map((c) => c.path));
 
   const timeline = useMemo(() => buildTimelineModel(steps), [steps]);
+  const scrub = useTimelineScrub(timeline.maxMs, onScrubMs);
+  const hasErrorLegend =
+    timeline.netSpans.some((sp) => sp.kind === 'error') ||
+    timeline.cacheSpans.some((sp) => sp.kind === 'error');
   const playheadPct = pct(playheadMs, timeline.maxMs);
+  const progressActive = playheadMs > 0 || isTravelling;
+  const packetLabel = step.changes[0] ? queryCacheModule.translate(locale, step.changes[0].label) : null;
 
   const flowObsToNet =
     step.trigger.kind === 'mount_miss' ||
@@ -142,12 +150,18 @@ export function Visualizer({
           ? 'network'
           : '';
 
+  const isInfiniteFresh = Boolean(
+    input.infiniteStale && state.entry.exists && state.entry.hasData && state.entry.status === 'fresh',
+  );
   const staleRemainingMs =
     state.entry.exists && state.entry.status === 'fresh' && state.entry.staleAtMs !== null
       ? Math.max(0, Math.round(state.entry.staleAtMs - playheadMs))
       : 0;
-  const staleProgress =
-    input.staleTimeMs > 0 ? Math.min(100, (staleRemainingMs / input.staleTimeMs) * 100) : 0;
+  const staleProgress = isInfiniteFresh
+    ? 100
+    : input.staleTimeMs > 0
+      ? Math.min(100, (staleRemainingMs / input.staleTimeMs) * 100)
+      : 0;
 
   const gcRemainingMs =
     state.entry.exists && state.entry.gcScheduledAtMs !== null
@@ -168,7 +182,12 @@ export function Visualizer({
   const observerEntries = usePresenceList(state.observers, 380);
   const netKey = state.inFlight ? `req-${state.inFlight.id}-${state.inFlight.attempt}` : 'idle';
   const cacheKey = state.entry.exists ? 'exists' : 'empty';
-  const showFreshTimer = state.entry.exists && input.staleTimeMs > 0 && state.entry.hasData;
+  const showFreshTimer =
+    state.entry.exists &&
+    state.entry.hasData &&
+    !state.entry.isOptimistic &&
+    !state.entry.isPlaceholder &&
+    (input.staleTimeMs > 0 || isInfiniteFresh);
   const showGcTimer = state.entry.exists && gcRemainingMs !== null;
 
   return (
@@ -223,14 +242,12 @@ export function Visualizer({
             </div>
           </div>
 
-          <div
-            className={`flow-badge ${flowObsToNet ? 'is-network' : ''} ${
-              effectActive && flowObsToNet ? 'is-pulse' : ''
-            }`}
-            aria-hidden="true"
-          >
-            <IconFlowArrow />
-          </div>
+          <FlowBadge
+            toneClass={flowObsToNet ? 'is-network' : ''}
+            pulse={effectActive && flowObsToNet}
+            packetLabel={flowObsToNet ? packetLabel : null}
+            packetKey={`${step.index}-on`}
+          />
 
           <div
             className={`flow-node ${
@@ -281,14 +298,12 @@ export function Visualizer({
             </div>
           </div>
 
-          <div
-            className={`flow-badge ${flowNetToCache ? `is-${flowNetToCache}` : ''} ${
-              effectActive && flowNetToCache ? 'is-pulse' : ''
-            }`}
-            aria-hidden="true"
-          >
-            <IconFlowArrow />
-          </div>
+          <FlowBadge
+            toneClass={flowNetToCache ? `is-${flowNetToCache}` : ''}
+            pulse={effectActive && Boolean(flowNetToCache)}
+            packetLabel={flowNetToCache ? packetLabel : null}
+            packetKey={`${step.index}-nc`}
+          />
 
           <div
             className={`flow-node ${
@@ -305,6 +320,7 @@ export function Visualizer({
                 stateKey={cacheKey}
                 value={{
                   entry: state.entry,
+                  isInfiniteFresh,
                   staleRemainingMs,
                   staleProgress,
                   gcRemainingMs,
@@ -324,12 +340,43 @@ export function Visualizer({
                           {tQC(locale, 'viz.dataVersion')}:{' '}
                           {snap.entry.hasData ? `v${snap.entry.dataVersion}` : '-'}
                         </span>
+                        {snap.entry.lastError && snap.entry.hasData && (
+                          <span className="tag tag-error">
+                            {snap.entry.errorStatus ? `HTTP ${snap.entry.errorStatus}` : 'lastError'}
+                          </span>
+                        )}
+                        {!snap.entry.hasData && snap.entry.errorStatus && (
+                          <span className="tag tag-error">HTTP {snap.entry.errorStatus}</span>
+                        )}
+                        {snap.entry.isOptimistic && (
+                          <span className="tag tag-fetching">optimistic</span>
+                        )}
+                        {snap.entry.isPlaceholder && (
+                          <span className="tag tag-stale">placeholder</span>
+                        )}
+                        {state.networkOnline === false && (
+                          <span className="tag tag-stale">offline</span>
+                        )}
                       </div>
+                      {state.extraEntries && state.extraEntries.length > 0 && (
+                        <div className="extra-entries">
+                          {state.extraEntries.map((ex) => (
+                            <div key={ex.key} className="extra-entry-row">
+                              <span className="mono">{ex.key}</span>
+                              <span className={`tag tag-${ex.status}`}>{ex.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <PresenceCollapse show={snap.showFreshTimer}>
                         <div className="timer-row">
                           <div className="timer-labels">
                             <span>{tQC(locale, 'viz.freshRemaining')}</span>
-                            <span className="num mono">{snap.staleRemainingMs} ms</span>
+                            <span className="num mono">
+                              {snap.isInfiniteFresh
+                                ? tQC(locale, 'viz.infinite')
+                                : `${snap.staleRemainingMs} ms`}
+                            </span>
                           </div>
                           <div className="timer-track">
                             <div
@@ -379,6 +426,12 @@ export function Visualizer({
               <span className="legend-dot dot-stale" />
               {tQC(locale, 'viz.legendStale')}
             </span>
+            {hasErrorLegend && (
+              <span className="legend-item">
+                <span className="legend-dot dot-error" />
+                {tQC(locale, 'viz.legendError')}
+              </span>
+            )}
           </div>
         </div>
 
@@ -393,7 +446,11 @@ export function Visualizer({
           </div>
         </div>
 
-        <div className="swim-body">
+        <div
+          ref={scrub.ref}
+          className={`swim-body${onScrubMs ? ' is-scrubbable' : ''}${scrub.isDragging ? ' is-scrubbing' : ''}`}
+          {...scrub.handlers}
+        >
           {/* Vertical dashed tick grid + playhead + pins */}
           <div className="swim-overlay">
             {timeline.ticks.map((t) => (
@@ -427,13 +484,15 @@ export function Visualizer({
               <div className="lane-label mono">{id}</div>
               <div className="lane-track">
                 {(timeline.observerSpans.get(id) ?? []).map((sp, i) => (
-                  <div
+                  <SpanBar
                     key={i}
-                    className={`span-bar bar-${sp.kind}`}
-                    style={{
-                      left: `${pct(sp.start, timeline.maxMs)}%`,
-                      width: `${Math.max(1, pct(sp.end - sp.start, timeline.maxMs))}%`,
-                    }}
+                    className={`bar-${sp.kind}`}
+                    start={sp.start}
+                    end={sp.end}
+                    maxMs={timeline.maxMs}
+                    minWidthPct={1}
+                    playheadMs={playheadMs}
+                    progressActive={progressActive}
                   />
                 ))}
               </div>
@@ -444,13 +503,15 @@ export function Visualizer({
             <div className="lane-label mono">Network</div>
             <div className="lane-track">
               {timeline.netSpans.map((sp, i) => (
-                <div
+                <SpanBar
                   key={i}
-                  className={`span-bar bar-${sp.kind} ${sp.kind === 'error' ? 'bar-hatched' : ''}`}
-                  style={{
-                    left: `${pct(sp.start, timeline.maxMs)}%`,
-                    width: `${Math.max(1.2, pct(sp.end - sp.start, timeline.maxMs))}%`,
-                  }}
+                  className={`bar-${sp.kind} ${sp.kind === 'error' ? 'bar-hatched' : ''}`}
+                  start={sp.start}
+                  end={sp.end}
+                  maxMs={timeline.maxMs}
+                  minWidthPct={1.2}
+                  playheadMs={playheadMs}
+                  progressActive={progressActive}
                 />
               ))}
             </div>
@@ -460,13 +521,15 @@ export function Visualizer({
             <div className="lane-label mono">Cache</div>
             <div className="lane-track">
               {timeline.cacheSpans.map((sp, i) => (
-                <div
+                <SpanBar
                   key={i}
-                  className={`span-bar bar-${sp.kind}`}
-                  style={{
-                    left: `${pct(sp.start, timeline.maxMs)}%`,
-                    width: `${Math.max(1, pct(sp.end - sp.start, timeline.maxMs))}%`,
-                  }}
+                  className={`bar-${sp.kind}`}
+                  start={sp.start}
+                  end={sp.end}
+                  maxMs={timeline.maxMs}
+                  minWidthPct={1}
+                  playheadMs={playheadMs}
+                  progressActive={progressActive}
                 />
               ))}
             </div>

@@ -8,11 +8,23 @@ interface Props {
   state: PlaybackState;
   dispatch: (action: PlaybackAction) => void;
   compact?: boolean;
+  playheadMs?: number;
+  maxMs?: number;
+  onScrubMs?: (ms: number) => void;
 }
 
 const SPEEDS: PlaybackSpeed[] = [0.5, 1, 2];
+const SLIDER_STEPS = 1000;
 
-export function PlaybackBar({ locale, state, dispatch, compact = false }: Props) {
+export function PlaybackBar({
+  locale,
+  state,
+  dispatch,
+  compact = false,
+  playheadMs,
+  maxMs,
+  onScrubMs,
+}: Props) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -96,18 +108,34 @@ export function PlaybackBar({ locale, state, dispatch, compact = false }: Props)
       </div>
 
       <div className="transport-range">
-        <input
-          type="range"
-          min={0}
-          max={maxIdx}
-          step={1}
-          value={state.cursor}
-          aria-label={tShell(locale, 'stepCounter', {
-            current: state.cursor + 1,
-            total: Math.max(1, state.totalSteps),
-          })}
-          onChange={(e) => dispatch({ type: 'SCRUB', cursor: Number(e.target.value) })}
-        />
+        {onScrubMs && maxMs !== undefined && maxMs > 0 && playheadMs !== undefined ? (
+          <input
+            type="range"
+            min={0}
+            max={SLIDER_STEPS}
+            step={1}
+            value={Math.max(0, Math.min(SLIDER_STEPS, Math.round((playheadMs / maxMs) * SLIDER_STEPS)))}
+            aria-label={tShell(locale, 'stepCounter', {
+              current: state.cursor + 1,
+              total: Math.max(1, state.totalSteps),
+            })}
+            aria-valuetext={`${Math.round(playheadMs)} ms / ${Math.round(maxMs)} ms`}
+            onChange={(e) => onScrubMs((Number(e.target.value) / SLIDER_STEPS) * maxMs)}
+          />
+        ) : (
+          <input
+            type="range"
+            min={0}
+            max={maxIdx}
+            step={1}
+            value={state.cursor}
+            aria-label={tShell(locale, 'stepCounter', {
+              current: state.cursor + 1,
+              total: Math.max(1, state.totalSteps),
+            })}
+            onChange={(e) => dispatch({ type: 'SCRUB', cursor: Number(e.target.value) })}
+          />
+        )}
         <span className="step-count mono num">
           {tShell(locale, 'stepCounter', {
             current: state.cursor + 1,

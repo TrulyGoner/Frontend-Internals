@@ -95,6 +95,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/snapshots/{id}", s.handleGetSnapshot)
 	mux.HandleFunc("GET /api/v1/og/{file}", s.handleGetOG)
 	mux.HandleFunc("GET /s/{id}", s.handleShortPage)
+	mux.HandleFunc("GET /sandbox.html", s.handleSandboxHTML)
 	mux.HandleFunc("GET /", s.handleSPA)
 
 	return s.securityHeaders(s.logMiddleware(mux))
@@ -323,12 +324,30 @@ func (s *Server) resolveBaseURL(r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 
+func (s *Server) handleSandboxHTML(w http.ResponseWriter, r *http.Request) {
+	target := filepath.Join(s.cfg.StaticDir, "sandbox.html")
+	data, err := os.ReadFile(target)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+		if r.URL.Path == "/sandbox.html" {
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'none'; img-src 'none'; style-src 'none'; frame-ancestors 'self'")
+		} else {
+			w.Header().Set("X-Frame-Options", "DENY")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

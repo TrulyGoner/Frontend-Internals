@@ -11,8 +11,8 @@
         "en": "Query Cache Lifecycle"
       },
       "description": {
-        "ru": "Трассировка staleTime, gcTime, дедупликации, фонового рефетча и повторов.",
-        "en": "Trace of staleTime, gcTime, deduplication, background refetch, and retries."
+        "ru": "Трассировка staleTime, gcTime, дедупликации, фонового рефетча, мутаций и повторов.",
+        "en": "Trace of staleTime, gcTime, deduplication, background refetch, mutations, and retries."
       },
       "limits": {
         "maxEvents": 30,
@@ -24,7 +24,8 @@
         "maxKeyLen": 64,
         "maxObserverIdLen": 24,
         "maxValuePreviewLen": 48,
-        "maxSteps": 500
+        "maxSteps": 500,
+        "maxCodeBytes": 8192
       },
       "presetTitles": {
         "fresh-cache-hit": {
@@ -35,35 +36,901 @@
           "ru": "Фоновый рефетч устаревших данных",
           "en": "Stale background refetch"
         },
+        "window-focus-refetch": {
+          "ru": "Рефетч по фокусу окна",
+          "en": "Window focus refetch"
+        },
+        "stale-no-refetch-on-mount": {
+          "ru": "Stale без refetchOnMount",
+          "en": "Stale without refetchOnMount"
+        },
+        "refetch-on-reconnect": {
+          "ru": "Восстановление сети (refetchOnReconnect)",
+          "en": "Network reconnect refetch"
+        },
         "dedup-parallel": {
           "ru": "Дедупликация параллельных запросов",
           "en": "Parallel deduplication"
-        },
-        "double-fetch-bug": {
-          "ru": "Баг: повторные запросы при staleTime = 0",
-          "en": "Bug: refetch storm at staleTime = 0"
-        },
-        "gc-eviction-bug": {
-          "ru": "Баг: удаление кэша при малом gcTime",
-          "en": "Bug: early GC eviction"
         },
         "invalidate-active": {
           "ru": "Инвалидация активного запроса",
           "en": "Active query invalidation"
         },
-        "retry-backoff": {
-          "ru": "Ошибка сети и backoff-повторы",
-          "en": "Network error and retry backoff"
+        "invalidate-inactive": {
+          "ru": "Инвалидация неактивного запроса",
+          "en": "Inactive query invalidation"
         },
-        "window-focus-refetch": {
-          "ru": "Рефетч по фокусу окна",
-          "en": "Window focus refetch"
+        "double-fetch-bug": {
+          "ru": "Баг: повторные запросы при staleTime = 0",
+          "en": "Bug: refetch storm at staleTime = 0"
+        },
+        "stale-infinity": {
+          "ru": "staleTime: Infinity и инвалидация",
+          "en": "staleTime: Infinity and invalidation"
+        },
+        "key-prefix-invalidation": {
+          "ru": "Иерархия ключей (prefix matching)",
+          "en": "Key hierarchy prefix invalidation"
+        },
+        "exact-invalidation": {
+          "ru": "Точная инвалидация (exact: true)",
+          "en": "Exact key invalidation"
+        },
+        "gc-eviction-bug": {
+          "ru": "Баг: удаление кэша при малом gcTime",
+          "en": "Bug: early GC eviction"
+        },
+        "gc-zero-no-cache": {
+          "ru": "Баг: gcTime = 0 стирает кэш при unmount",
+          "en": "Bug: gcTime = 0 drops cache on unmount"
         },
         "remount-cancels-gc": {
           "ru": "Remount отменяет таймер GC",
           "en": "Remount cancels GC timer"
+        },
+        "unmount-while-fetching": {
+          "ru": "Unmount во время активного запроса",
+          "en": "Unmount while fetching"
+        },
+        "abort-signal-unmount": {
+          "ru": "Отмена запроса через AbortSignal",
+          "en": "Request cancel via AbortSignal"
+        },
+        "retry-backoff": {
+          "ru": "Ошибка сети и backoff-повторы",
+          "en": "Network error and retry backoff"
+        },
+        "error-no-data-remount": {
+          "ru": "Ошибка без данных и повторный mount",
+          "en": "Error without data and remount"
+        },
+        "bg-refetch-error-keeps-data": {
+          "ru": "Ошибка фонового рефетча сохраняет данные",
+          "en": "Background refetch error keeps data"
+        },
+        "skip-retry-4xx": {
+          "ru": "Отмена ретраев для 4xx ошибок",
+          "en": "Skip retries on 4xx errors"
+        },
+        "optimistic-update-rollback": {
+          "ru": "Оптимистичное обновление и Rollback",
+          "en": "Optimistic update and rollback"
+        },
+        "mutation-cancel-race": {
+          "ru": "Гонка мутации и фонового рефетча",
+          "en": "Mutation cancelQueries race guard"
+        },
+        "keep-previous-data": {
+          "ru": "Пагинация с keepPreviousData",
+          "en": "Pagination with keepPreviousData"
+        },
+        "switch-key-loading-flash": {
+          "ru": "Смена ключа без placeholder",
+          "en": "Key switch loading flash"
+        }
+      },
+      "supportedModes": [
+        "declarative",
+        "code"
+      ]
+    },
+    {
+      "id": "event-loop",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "supportedModes": [
+        "declarative",
+        "code"
+      ],
+      "status": "ready",
+      "title": {
+        "ru": "Event Loop и JS Runtime",
+        "en": "Event Loop & JS Runtime"
+      },
+      "description": {
+        "ru": "Трассировка call stack, микрозадач, макрозадач, rAF, рендера и таймеров.",
+        "en": "Trace of call stack, microtasks, macrotasks, rAF, rendering, and timers."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 60000,
+        "maxLatencyMs": 5000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 32,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 400,
+        "maxCodeBytes": 8192
+      },
+      "presetTitles": {
+        "sync-call-stack": {
+          "ru": "Синхронный Call Stack",
+          "en": "Synchronous Call Stack"
+        },
+        "set-timeout-zero": {
+          "ru": "setTimeout(fn, 0)",
+          "en": "setTimeout(fn, 0)"
+        },
+        "micro-vs-macro": {
+          "ru": "Microtasks vs Macrotasks",
+          "en": "Microtasks vs Macrotasks"
+        },
+        "nested-microtasks": {
+          "ru": "Вложенные микрозадачи",
+          "en": "Nested microtasks"
+        },
+        "queue-microtask-vs-promise": {
+          "ru": "queueMicrotask vs Promise.then",
+          "en": "queueMicrotask vs Promise.then"
+        },
+        "raf-frame-sync": {
+          "ru": "requestAnimationFrame (rAF)",
+          "en": "requestAnimationFrame (rAF)"
+        },
+        "promise-raf-timeout-order": {
+          "ru": "Порядок: Promise, rAF, setTimeout",
+          "en": "Order: Promise, rAF, setTimeout"
+        },
+        "microtask-starvation": {
+          "ru": "Голодание рендера (Starvation)",
+          "en": "Microtask starvation"
+        },
+        "long-task-jank": {
+          "ru": "Длинная задача (> 50 ms)",
+          "en": "Long task jank (> 50 ms)"
+        },
+        "yield-chunking": {
+          "ru": "Разбиение задачи (yield)",
+          "en": "Chunking with yield"
+        },
+        "set-interval-drift": {
+          "ru": "Дрейф setInterval",
+          "en": "setInterval drift"
+        },
+        "recursive-timeout-vs-interval": {
+          "ru": "Рекурсивный setTimeout",
+          "en": "Recursive setTimeout"
+        },
+        "background-tab-throttling": {
+          "ru": "Троттлинг в фоновой вкладке",
+          "en": "Background tab throttling"
+        },
+        "async-await-under-hood": {
+          "ru": "async / await под капотом",
+          "en": "async / await under the hood"
+        },
+        "request-idle-callback": {
+          "ru": "requestIdleCallback",
+          "en": "requestIdleCallback"
+        },
+        "message-channel-fast-macro": {
+          "ru": "MessageChannel (без 4ms клампа)",
+          "en": "MessageChannel fast macrotask"
+        },
+        "sync-blocks-zero-timeout": {
+          "ru": "Синхронный блок vs timeout(0)",
+          "en": "Sync block vs timeout(0)"
+        },
+        "promise-chain-interleaving": {
+          "ru": "Чередование цепочек Promise",
+          "en": "Promise chain interleaving"
+        },
+        "microtask-from-macrotask": {
+          "ru": "Микрозадача внутри макрозадачи",
+          "en": "Microtask inside macrotask"
+        },
+        "raf-double-frame": {
+          "ru": "Два кадра rAF подряд",
+          "en": "Double rAF frame scheduling"
+        },
+        "timer-drift-under-long-task": {
+          "ru": "Дрейф таймера под Long Task",
+          "en": "Timer drift under Long Task"
+        },
+        "chunked-with-raf-animation": {
+          "ru": "Чанки + плавный rAF",
+          "en": "Chunked work + smooth rAF"
+        },
+        "nested-timeout-4ms-clamp": {
+          "ru": "Кламп 4 ms (глубина >= 5)",
+          "en": "4 ms clamp (depth >= 5)"
+        },
+        "async-await-with-timer": {
+          "ru": "async/await + Promise + Timer",
+          "en": "async/await + Promise + Timer"
+        },
+        "interval-hidden-tab": {
+          "ru": "setInterval в скрытой вкладке",
+          "en": "setInterval in hidden tab"
         }
       }
+    },
+    {
+      "id": "react-rendering",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "status": "ready",
+      "title": {
+        "ru": "React Rendering & Reconciliation",
+        "en": "React Rendering & Reconciliation"
+      },
+      "description": {
+        "ru": "Трассировка фаз Trigger, Render, Commit, Paint, эффектов, memo, Context и Concurrent React.",
+        "en": "Trace of Trigger, Render, Commit, Paint, effects, memo, Context, and Concurrent React."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 60000,
+        "maxLatencyMs": 5000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 32,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 400,
+        "maxCodeBytes": 8192
+      },
+      "presetTitles": {
+        "cascade-rerender": {
+          "ru": "Каскадный ререндер поддерева",
+          "en": "Subtree cascade rerender"
+        },
+        "react-batching": {
+          "ru": "Батчинг в React 18+",
+          "en": "Automatic batching in React 18+"
+        },
+        "object-is-bailout": {
+          "ru": "Bailout (Object.is)",
+          "en": "State bailout (Object.is)"
+        },
+        "children-composition": {
+          "ru": "Композиция children вместо memo",
+          "en": "Composition via children"
+        },
+        "key-reconciliation": {
+          "ru": "Реконсиляция и смена key",
+          "en": "Key change reconciliation"
+        },
+        "index-as-key-bug": {
+          "ru": "Баг: индекс массива как key",
+          "en": "Bug: array index as key"
+        },
+        "use-effect-timeline": {
+          "ru": "useEffect после Paint",
+          "en": "useEffect after Paint"
+        },
+        "use-layout-effect-timeline": {
+          "ru": "useLayoutEffect до Paint",
+          "en": "useLayoutEffect before Paint"
+        },
+        "effect-cleanup-order": {
+          "ru": "Порядок cleanup эффекта",
+          "en": "Effect cleanup order"
+        },
+        "strict-mode-double": {
+          "ru": "React StrictMode (двойной эффект)",
+          "en": "StrictMode double effect"
+        },
+        "stale-closure-effect": {
+          "ru": "Stale Closure в useEffect",
+          "en": "Stale closure in useEffect"
+        },
+        "memo-unstable-props": {
+          "ru": "React.memo и нестабильные пропсы",
+          "en": "React.memo with unstable props"
+        },
+        "use-callback-memo": {
+          "ru": "useCallback + React.memo",
+          "en": "useCallback + React.memo"
+        },
+        "context-rerender-all": {
+          "ru": "Context и лишние ререндеры",
+          "en": "Context rerenders all consumers"
+        },
+        "split-context-dispatch": {
+          "ru": "Разделение Context (State / Dispatch)",
+          "en": "Split Context (State / Dispatch)"
+        },
+        "use-transition-interrupt": {
+          "ru": "useTransition и прерывание рендера",
+          "en": "useTransition interruptible render"
+        },
+        "use-deferred-value": {
+          "ru": "useDeferredValue",
+          "en": "useDeferredValue"
+        },
+        "suspense-waterfall": {
+          "ru": "Suspense и водопад запросов",
+          "en": "Suspense waterfall vs parallel"
+        },
+        "prop-drilling-render": {
+          "ru": "Prop drilling и ререндер",
+          "en": "Prop drilling rerender"
+        },
+        "conditional-mount-reset": {
+          "ru": "Условный рендер (reset)",
+          "en": "Conditional mount reset"
+        },
+        "use-effect-fetch-abort": {
+          "ru": "Abort в useEffect",
+          "en": "Abort in useEffect"
+        },
+        "use-insertion-effect": {
+          "ru": "useInsertionEffect",
+          "en": "useInsertionEffect"
+        },
+        "error-boundary-fallback": {
+          "ru": "ErrorBoundary fallback",
+          "en": "ErrorBoundary fallback"
+        },
+        "flush-sync-escape": {
+          "ru": "flushSync (разрыв батча)",
+          "en": "flushSync batch break"
+        },
+        "use-sync-external-store": {
+          "ru": "useSyncExternalStore",
+          "en": "useSyncExternalStore"
+        }
+      },
+      "supportedModes": [
+        "declarative",
+        "code"
+      ]
+    },
+    {
+      "id": "http-cache",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "status": "ready",
+      "title": {
+        "ru": "HTTP, сеть и кэширование",
+        "en": "HTTP, Network & Caching"
+      },
+      "description": {
+        "ru": "Трассировка Cache-Control, ETag, SWR, Vary, TCP/TLS, HTTP/2, CORS и сжатия.",
+        "en": "Trace of Cache-Control, ETag, SWR, Vary, TCP/TLS, HTTP/2, CORS, and compression."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 60000,
+        "maxLatencyMs": 5000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 32,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 400,
+        "maxCodeBytes": 8192
+      },
+      "presetTitles": {
+        "cache-control-max-age": {
+          "ru": "Cache-Control: max-age",
+          "en": "Cache-Control: max-age"
+        },
+        "etag-304": {
+          "ru": "ETag и 304 Not Modified",
+          "en": "ETag and 304 Not Modified"
+        },
+        "last-modified-ims": {
+          "ru": "Last-Modified / If-Modified-Since",
+          "en": "Last-Modified / IMS"
+        },
+        "no-cache-vs-no-store": {
+          "ru": "no-cache vs no-store",
+          "en": "no-cache vs no-store"
+        },
+        "http-swr": {
+          "ru": "HTTP stale-while-revalidate",
+          "en": "HTTP stale-while-revalidate"
+        },
+        "immutable-bundle": {
+          "ru": "immutable для хэш-бандлов",
+          "en": "immutable hashed bundles"
+        },
+        "vary-header": {
+          "ru": "Заголовок Vary",
+          "en": "Vary header"
+        },
+        "tcp-tls-handshake": {
+          "ru": "TCP + TLS Handshake",
+          "en": "TCP + TLS Handshake"
+        },
+        "http1-hol-blocking": {
+          "ru": "HTTP/1.1 Head-of-Line Blocking",
+          "en": "HTTP/1.1 HoL Blocking"
+        },
+        "http2-multiplexing": {
+          "ru": "HTTP/2 Multiplexing",
+          "en": "HTTP/2 Multiplexing"
+        },
+        "cors-preflight": {
+          "ru": "CORS Preflight (OPTIONS)",
+          "en": "CORS Preflight (OPTIONS)"
+        },
+        "cors-max-age": {
+          "ru": "Access-Control-Max-Age",
+          "en": "Access-Control-Max-Age"
+        },
+        "dns-preconnect": {
+          "ru": "DNS Prefetch & Preconnect",
+          "en": "DNS Prefetch & Preconnect"
+        },
+        "gzip-vs-brotli": {
+          "ru": "gzip vs brotli",
+          "en": "gzip vs brotli"
+        },
+        "private-vs-public-cache": {
+          "ru": "private vs public в Cache-Control",
+          "en": "private vs public Cache-Control"
+        },
+        "must-revalidate-offline": {
+          "ru": "must-revalidate",
+          "en": "must-revalidate"
+        },
+        "stale-if-error-fallback": {
+          "ru": "stale-if-error fallback",
+          "en": "stale-if-error fallback"
+        },
+        "cache-busting-hash": {
+          "ru": "Cache Busting (content hash)",
+          "en": "Cache busting (content hash)"
+        },
+        "s-maxage-cdn-ttl": {
+          "ru": "s-maxage для CDN и прокси",
+          "en": "s-maxage for CDNs & proxies"
+        },
+        "http3-quic-0rtt": {
+          "ru": "HTTP/3 (QUIC) при потере пакета",
+          "en": "HTTP/3 (QUIC) packet loss"
+        },
+        "keep-alive-connection-reuse": {
+          "ru": "Keep-Alive (повторное TCP)",
+          "en": "Keep-Alive socket reuse"
+        },
+        "range-requests-206": {
+          "ru": "Range-запросы и 206 Partial",
+          "en": "Range requests & 206 Partial"
+        },
+        "preload-critical-asset": {
+          "ru": "<link rel=\"preload\">",
+          "en": "<link rel=\"preload\">"
+        },
+        "early-hints-103": {
+          "ru": "HTTP 103 Early Hints",
+          "en": "HTTP 103 Early Hints"
+        },
+        "bfcache-instant-back": {
+          "ru": "bfcache (мгновенный Назад)",
+          "en": "bfcache instant back"
+        }
+      },
+      "supportedModes": [
+        "declarative",
+        "code"
+      ]
+    },
+    {
+      "id": "critical-rendering-path",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "status": "ready",
+      "title": {
+        "ru": "Браузерный рендеринг (CRP)",
+        "en": "Critical Rendering Path"
+      },
+      "description": {
+        "ru": "Трассировка Parser, Style/Layout, Paint, Composite, async/defer, thrashing и CLS.",
+        "en": "Trace of Parser, Style/Layout, Paint, Composite, async/defer, thrashing, and CLS."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 60000,
+        "maxLatencyMs": 5000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 32,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 400,
+        "maxCodeBytes": 8192
+      },
+      "presetTitles": {
+        "parser-blocking-script": {
+          "ru": "Блокировка парсера <script>",
+          "en": "Parser-blocking <script>"
+        },
+        "async-vs-defer": {
+          "ru": "<script async> vs <script defer>",
+          "en": "<script async> vs <script defer>"
+        },
+        "render-blocking-css": {
+          "ru": "Render-blocking CSS",
+          "en": "Render-blocking CSS"
+        },
+        "layout-paint-composite": {
+          "ru": "Layout -> Paint -> Composite",
+          "en": "Layout -> Paint -> Composite"
+        },
+        "paint-composite-only": {
+          "ru": "Только Paint -> Composite",
+          "en": "Paint -> Composite only"
+        },
+        "composite-gpu-only": {
+          "ru": "Только Composite (GPU)",
+          "en": "Composite only (GPU)"
+        },
+        "layout-thrashing": {
+          "ru": "Layout Thrashing",
+          "en": "Layout Thrashing"
+        },
+        "dom-read-write-batch": {
+          "ru": "Батчинг DOM-чтений и записей",
+          "en": "DOM read/write batching"
+        },
+        "will-change-layer": {
+          "ru": "Продвижение в слой (will-change)",
+          "en": "Layer promotion (will-change)"
+        },
+        "fout-vs-foit": {
+          "ru": "FOUT vs FOIT (font-display)",
+          "en": "FOUT vs FOIT (font-display)"
+        },
+        "cls-image-shift": {
+          "ru": "Cumulative Layout Shift (CLS)",
+          "en": "Cumulative Layout Shift (CLS)"
+        },
+        "content-visibility-auto": {
+          "ru": "content-visibility: auto",
+          "en": "content-visibility: auto"
+        },
+        "dom-cssom-render-tree": {
+          "ru": "Render Tree: display vs visibility",
+          "en": "Render Tree: display vs visibility"
+        },
+        "css-selector-recalc": {
+          "ru": "Recalculate Style (селекторы)",
+          "en": "Recalculate Style (selectors)"
+        },
+        "module-script-defer": {
+          "ru": "type=\"module\" по умолчанию defer",
+          "en": "type=\"module\" defers by default"
+        },
+        "preload-vs-prefetch": {
+          "ru": "preload vs prefetch",
+          "en": "preload vs prefetch"
+        },
+        "media-query-nonblocking-css": {
+          "ru": "Неблокирующий CSS (media)",
+          "en": "Non-blocking CSS (media)"
+        },
+        "decode-async-image": {
+          "ru": "decoding=\"async\" для картинок",
+          "en": "decoding=\"async\" images"
+        },
+        "css-contain-layout": {
+          "ru": "contain: layout paint",
+          "en": "contain: layout paint"
+        },
+        "aspect-ratio-skeleton": {
+          "ru": "aspect-ratio для iframe и видео",
+          "en": "aspect-ratio for embeds"
+        },
+        "font-fallback-metrics": {
+          "ru": "size-adjust (метрики шрифта)",
+          "en": "size-adjust font metrics"
+        },
+        "implicit-compositing-layers": {
+          "ru": "Layer Explosion (неявные слои)",
+          "en": "Implicit layer explosion"
+        },
+        "inp-event-handler-cost": {
+          "ru": "INP: тяжёлый клик до Paint",
+          "en": "INP: heavy click before Paint"
+        },
+        "lcp-fetchpriority-high": {
+          "ru": "LCP и fetchpriority=\"high\"",
+          "en": "LCP & fetchpriority=\"high\""
+        },
+        "filter-blur-raster-cost": {
+          "ru": "backdrop-filter: blur() и GPU",
+          "en": "backdrop-filter: blur() cost"
+        }
+      },
+      "supportedModes": [
+        "declarative",
+        "code"
+      ]
+    },
+    {
+      "id": "async-races",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "status": "ready",
+      "title": {
+        "ru": "Гонки данных и асинхронность",
+        "en": "Async & Race Conditions"
+      },
+      "description": {
+        "ru": "Трассировка AbortController, debounce, throttle, Promise.all/allSettled, пула и realtime.",
+        "en": "Trace of AbortController, debounce, throttle, Promise.all/allSettled, pool, and realtime."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 60000,
+        "maxLatencyMs": 5000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 32,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 400,
+        "maxCodeBytes": 8192
+      },
+      "presetTitles": {
+        "search-race-condition": {
+          "ru": "Race Condition в поиске",
+          "en": "Search race condition"
+        },
+        "abort-controller-race": {
+          "ru": "AbortController",
+          "en": "AbortController"
+        },
+        "ignore-flag-request-id": {
+          "ru": "Флаг ignore / requestId",
+          "en": "ignore flag / requestId"
+        },
+        "debounce-leading-trailing": {
+          "ru": "Debounce (схлопывание ввода)",
+          "en": "Debounce (input collapse)"
+        },
+        "throttle-scroll-resize": {
+          "ru": "Throttle (scroll / resize)",
+          "en": "Throttle (scroll / resize)"
+        },
+        "double-submit-guard": {
+          "ru": "Идемпотентность (Double Submit)",
+          "en": "Double submit guard"
+        },
+        "promise-all-fail-fast": {
+          "ru": "Promise.all (Fail-fast)",
+          "en": "Promise.all (Fail-fast)"
+        },
+        "promise-all-settled": {
+          "ru": "Promise.allSettled",
+          "en": "Promise.allSettled"
+        },
+        "promise-race-timeout": {
+          "ru": "Promise.race для таймаута",
+          "en": "Promise.race timeout"
+        },
+        "concurrency-pool": {
+          "ru": "Concurrency Pool (лимит N)",
+          "en": "Concurrency pool (limit N)"
+        },
+        "short-polling-visibility": {
+          "ru": "Polling + скрытая вкладка",
+          "en": "Polling + hidden tab"
+        },
+        "long-polling-sse-ws": {
+          "ru": "Long Polling vs SSE / WS",
+          "en": "Long Polling vs SSE / WS"
+        },
+        "stale-write-seq-token": {
+          "ru": "Версия записи (seq token)",
+          "en": "Write version (seq token)"
+        },
+        "leading-vs-trailing-edge": {
+          "ru": "Debounce: leading vs trailing",
+          "en": "Debounce: leading vs trailing"
+        },
+        "exponential-backoff-jitter": {
+          "ru": "Backoff + Jitter (против шторма)",
+          "en": "Backoff + Jitter vs storm"
+        },
+        "optimistic-rollback-race": {
+          "ru": "Гонка откатов (Optimistic)",
+          "en": "Optimistic rollback race"
+        },
+        "cleanup-after-unmount": {
+          "ru": "Async после unmount",
+          "en": "Async work after unmount"
+        },
+        "single-flight-token-refresh": {
+          "ru": "Single-flight refresh токена",
+          "en": "Single-flight token refresh"
+        },
+        "promise-any-mirrors": {
+          "ru": "Promise.any (самое быстрое зеркало)",
+          "en": "Promise.any fastest mirror"
+        },
+        "promise-all-shared-abort": {
+          "ru": "Promise.all + общий Abort",
+          "en": "Promise.all + shared Abort"
+        },
+        "circuit-breaker-open": {
+          "ru": "Circuit Breaker на клиенте",
+          "en": "Client circuit breaker"
+        },
+        "event-queue-backpressure": {
+          "ru": "Backpressure потока событий",
+          "en": "Event stream backpressure"
+        },
+        "sse-last-event-id": {
+          "ru": "SSE + Last-Event-ID",
+          "en": "SSE + Last-Event-ID"
+        },
+        "ws-heartbeat-reconnect": {
+          "ru": "WebSocket ping/pong (half-open)",
+          "en": "WebSocket ping/pong heartbeat"
+        },
+        "offline-mutation-queue": {
+          "ru": "Очередь офлайн-мутаций",
+          "en": "Offline mutation queue"
+        }
+      },
+      "supportedModes": [
+        "declarative",
+        "code"
+      ]
+    },
+    {
+      "id": "memory-storage-workers",
+      "schemaVersion": 1,
+      "mode": "declarative",
+      "status": "ready",
+      "title": {
+        "ru": "Память, хранилища и Workers",
+        "en": "Memory, Storage & Workers"
+      },
+      "description": {
+        "ru": "Трассировка Mark-and-Sweep GC, утечек, WeakMap, Web Workers, IndexedDB и Service Worker.",
+        "en": "Trace of Mark-and-Sweep GC, leaks, WeakMap, Web Workers, IndexedDB, and Service Worker."
+      },
+      "limits": {
+        "maxEvents": 30,
+        "maxStaleTimeMs": 300000,
+        "maxGcTimeMs": 600000,
+        "maxAtMs": 60000,
+        "maxLatencyMs": 5000,
+        "maxRetryCount": 5,
+        "maxKeyLen": 64,
+        "maxObserverIdLen": 32,
+        "maxValuePreviewLen": 48,
+        "maxSteps": 400,
+        "maxCodeBytes": 8192
+      },
+      "presetTitles": {
+        "mark-and-sweep-gc": {
+          "ru": "Mark-and-Sweep GC в V8",
+          "en": "V8 Mark-and-Sweep GC"
+        },
+        "event-listener-leak": {
+          "ru": "Утечка: забытый listener",
+          "en": "Forgotten event listener"
+        },
+        "detached-dom-tree": {
+          "ru": "Detached DOM Tree",
+          "en": "Detached DOM Tree"
+        },
+        "weakmap-weakset": {
+          "ru": "WeakMap / WeakSet",
+          "en": "WeakMap / WeakSet"
+        },
+        "web-worker-offload": {
+          "ru": "Блокировка UI vs Web Worker",
+          "en": "UI block vs Web Worker"
+        },
+        "structured-clone-cost": {
+          "ru": "postMessage (Structured Clone)",
+          "en": "postMessage (Structured Clone)"
+        },
+        "transferable-zero-copy": {
+          "ru": "Transferable Objects (Zero-copy)",
+          "en": "Transferable Objects (Zero-copy)"
+        },
+        "broadcast-channel-sync": {
+          "ru": "BroadcastChannel (вкладки)",
+          "en": "BroadcastChannel tab sync"
+        },
+        "localstorage-sync-block": {
+          "ru": "localStorage (синхронный блок)",
+          "en": "localStorage sync block"
+        },
+        "indexeddb-async-tx": {
+          "ru": "IndexedDB (асинхронная транзакция)",
+          "en": "IndexedDB async transaction"
+        },
+        "sw-cache-vs-network": {
+          "ru": "SW: Cache First vs Network First",
+          "en": "SW: Cache First vs Network First"
+        },
+        "sw-lifecycle-skip-waiting": {
+          "ru": "SW lifecycle и skipWaiting",
+          "en": "SW lifecycle & skipWaiting"
+        },
+        "v8-scavenger-young-gen": {
+          "ru": "V8 Scavenger (Young Gen GC)",
+          "en": "V8 Scavenger (Young Gen)"
+        },
+        "closure-retains-large-buffer": {
+          "ru": "Утечка через общий scope замыкания",
+          "en": "Closure shared-scope leak"
+        },
+        "forgotten-interval-leak": {
+          "ru": "Утечка: забытый setInterval",
+          "en": "Forgotten setInterval leak"
+        },
+        "console-log-retains-object": {
+          "ru": "console.log удерживает объекты",
+          "en": "console.log retains objects"
+        },
+        "weakref-cache-eviction": {
+          "ru": "WeakRef + FinalizationRegistry",
+          "en": "WeakRef & FinalizationRegistry"
+        },
+        "bounded-lru-cache": {
+          "ru": "Ограниченный LRU-кэш",
+          "en": "Bounded LRU cache"
+        },
+        "shared-array-buffer-atomics": {
+          "ru": "SharedArrayBuffer + Atomics",
+          "en": "SharedArrayBuffer & Atomics"
+        },
+        "shared-worker-single-socket": {
+          "ru": "SharedWorker (1 сокет на вкладки)",
+          "en": "SharedWorker single socket"
+        },
+        "storage-event-vs-broadcast": {
+          "ru": "Событие storage между вкладками",
+          "en": "storage event cross-tab sync"
+        },
+        "httponly-cookie-vs-storage": {
+          "ru": "HttpOnly Cookie vs localStorage",
+          "en": "HttpOnly Cookie vs localStorage"
+        },
+        "opfs-worker-sync-handle": {
+          "ru": "OPFS (быстрый I/O в Worker)",
+          "en": "OPFS fast file I/O in Worker"
+        },
+        "storage-quota-estimate": {
+          "ru": "Квота хранилища и eviction",
+          "en": "Storage quota & eviction"
+        },
+        "sw-navigation-preload": {
+          "ru": "SW Navigation Preload",
+          "en": "SW Navigation Preload"
+        }
+      },
+      "supportedModes": [
+        "declarative",
+        "code"
+      ]
     }
   ]
 }

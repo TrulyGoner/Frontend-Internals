@@ -32,17 +32,31 @@ type ModuleLimits struct {
 	MaxObserverIdLen   int `json:"maxObserverIdLen"`
 	MaxValuePreviewLen int `json:"maxValuePreviewLen"`
 	MaxSteps           int `json:"maxSteps"`
+	MaxCodeBytes       int `json:"maxCodeBytes,omitempty"`
 }
 
 type ModuleSpec struct {
-	ID            string                   `json:"id"`
-	SchemaVersion int                      `json:"schemaVersion"`
-	Mode          string                   `json:"mode"`
-	Status        string                   `json:"status"`
-	Title         LocalizedText            `json:"title"`
-	Description   LocalizedText            `json:"description"`
-	Limits        ModuleLimits             `json:"limits"`
-	PresetTitles  map[string]LocalizedText `json:"presetTitles"`
+	ID             string                   `json:"id"`
+	SchemaVersion  int                      `json:"schemaVersion"`
+	Mode           string                   `json:"mode"`
+	SupportedModes []string                 `json:"supportedModes,omitempty"`
+	Status         string                   `json:"status"`
+	Title          LocalizedText            `json:"title"`
+	Description    LocalizedText            `json:"description"`
+	Limits         ModuleLimits             `json:"limits"`
+	PresetTitles   map[string]LocalizedText `json:"presetTitles"`
+}
+
+func (m ModuleSpec) SupportsMode(mode string) bool {
+	if len(m.SupportedModes) == 0 {
+		return mode == m.Mode
+	}
+	for _, sm := range m.SupportedModes {
+		if sm == mode {
+			return true
+		}
+	}
+	return false
 }
 
 type Registry struct {
